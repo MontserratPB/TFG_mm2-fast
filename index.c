@@ -163,18 +163,23 @@ void mm_idx_destroy(mm_idx_t *mi)
 
 const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n)
 {
-	int mask = (1<<mi->b) - 1;
+	int mask = (1<<mi->b) - 1;	// mask to retrieve the bucket
 	khint_t k;
-	mm_idx_bucket_t *b = &mi->B[minier&mask];
-	idxhash_t *h = (idxhash_t*)b->h;
-	*n = 0;
+	mm_idx_bucket_t *b = &mi->B[minier&mask];	// b is the bucket
+	idxhash_t *h = (idxhash_t*)b->h;	// h: hash table
+	
+	*n = 0; // n: number of positions of the minimizer
 	if (h == 0) return 0;
+	// look up minimizer in the hash table -> return k: index of the minimizer
 	k = kh_get(idx, h, minier>>mi->b<<1);
+	// if the minimizer is not found
 	if (k == kh_end(h)) return 0;
+
+	// if the minimizer is found
 	if (kh_key(h, k)&1) { // special casing when there is only one k-mer
 		*n = 1;
 		return &kh_val(h, k);
-	} else {
+	} else {	// when there are multiple k-mers
 		*n = (uint32_t)kh_val(h, k);
 		return &b->p[kh_val(h, k)>>32];
 	}
@@ -448,22 +453,23 @@ static void worker_post(void *g, long i, int tid)
 	size_t j, start_a, start_p;
 	idxhash_t *h;
 	mm_idx_t *mi = (mm_idx_t*)g;
-	mm_idx_bucket_t *b = &mi->B[i];
-	if (b->a.n == 0) return;
+	mm_idx_bucket_t *b = &mi->B[i];	// b is the i-th bucket
+	if (b->a.n == 0) return;	// If the bucket is empty, return (n: number of minimizers in the bucket)
 
 	// sort by minimizer
-	radix_sort_128x(b->a.a, b->a.a + b->a.n);
+	// a.a: array of minimizers (minimizer, position)
+	radix_sort_128x(b->a.a, b->a.a + b->a.n);	// Sort the minimizers by their hash values
 
 	// count and preallocate
 	for (j = 1, n = 1, n_keys = 0, b->n = 0; j <= b->a.n; ++j) {
 		if (j == b->a.n || b->a.a[j].x>>8 != b->a.a[j-1].x>>8) {
-			++n_keys;
-			if (n > 1) b->n += n;
+			++n_keys;	// Count the number of distinct minimizers (unique hash values)
+			if (n > 1) b->n += n;	// Count for the total number of positions
 			n = 1;
 		} else ++n;
 	}
 	h = kh_init(idx);
-	kh_resize(idx, h, n_keys);
+	kh_resize(idx, h, n_keys);	// Resize the hash table to the number of distinct minimizers
 	b->p = (uint64_t*)calloc(b->n, 8);
 
 	// create the hash table
@@ -472,17 +478,17 @@ static void worker_post(void *g, long i, int tid)
 			khint_t itr;
 			int absent;
 			mm128_t *p = &b->a.a[j-1];
-			itr = kh_put(idx, h, p->x>>8>>mi->b<<1, &absent);
+			itr = kh_put(idx, h, p->x>>8>>mi->b<<1, &absent);	// Insert the minimizer (their key is x) to the hash table
 			assert(absent && j == start_a + n);
 			if (n == 1) {
-				kh_key(h, itr) |= 1;
-				kh_val(h, itr) = p->y;
+				kh_key(h, itr) |= 1;	// If the minimizer appears only once, set the least significant bit of the key
+				kh_val(h, itr) = p->y; // Store directly the position in the value (y: mm information containing the position)
 			} else {
 				int k;
 				for (k = 0; k < n; ++k)
-					b->p[start_p + k] = b->a.a[start_a + k].y;
+					b->p[start_p + k] = b->a.a[start_a + k].y;	// Store the positions of the minimizers in the bucket
 				radix_sort_64(&b->p[start_p], &b->p[start_p + n]); // sort by position; needed as in-place radix_sort_128x() is not stable
-				kh_val(h, itr) = (uint64_t)start_p<<32 | n;
+				kh_val(h, itr) = (uint64_t)start_p<<32 | n;	// Value: start position in the array and number of minimizers
 				start_p += n;
 			}
 			start_a = j, n = 1;
@@ -524,10 +530,13 @@ typedef struct {
 
 static void mm_idx_add(mm_idx_t *mi, int n, const mm128_t *a)
 {
+	// Add the n minimizers (stored in a) to the index mi
 	int i, mask = (1<<mi->b) - 1;
+	// mask: a bitmask used to select the bucket for each minimizer
 	for (i = 0; i < n; ++i) {
+		// a[i].x: hash value of the minimizer
 		mm128_v *p = &mi->B[a[i].x>>8&mask].a;
-		kv_push(mm128_t, 0, *p, a[i]);
+		kv_push(mm128_t, 0, *p, a[i]);	// Add the minimizer to the bucket
 	}
 }
 
@@ -537,8 +546,9 @@ static void *worker_pipeline(void *shared, int step, void *in)
     pipeline_t *p = (pipeline_t*)shared;
     if (step == 0) { // step 0: read sequences
         step_t *s;
-		if (p->sum_len > p->batch_size) return 0;
+		if (p->sum_len > p->batch_size) return 0;	// Not to read more sequences than the batch size
         s = (step_t*)calloc(1, sizeof(step_t));
+		// Read a mini-batch of n_seq sequences
 		s->seq = mm_bseq_read(p->fp, p->mini_batch_size, 0, &s->n_seq); // read a mini-batch
 		if (s->seq) {
 			uint32_t old_m, m;
@@ -586,12 +596,14 @@ static void *worker_pipeline(void *shared, int step, void *in)
 				s->seq[i].rid = p->mi->n_seq++;
 			}
 			return s;
-		} else free(s);
-    } else if (step == 1) { // step 1: compute sketch
-        step_t *s = (step_t*)in;
-		for (i = 0; i < s->n_seq; ++i) {
+		} else free(s);	// s->seq is NULL (the sequences have not been read), free s
+    } else if (step == 1) { // step 1: compute sketch (set of minimizers) for each read
+        step_t *s = (step_t*)in;	// contains the sequences to be processed
+		for (i = 0; i < s->n_seq; ++i) {	// iterate over the sequences
 			mm_bseq1_t *t = &s->seq[i];
 			if (t->l_seq > 0)
+				// Compute the MINIMIZERS sketch for the sequence
+				// The sketch is stored in s->a
 				mm_sketch(0, t->seq, t->l_seq, p->mi->w, p->mi->k, t->rid, p->mi->flag&MM_I_HPC, &s->a);
 			else if (mm_verbose >= 2)
 				fprintf(stderr, "[WARNING] the length database sequence '%s' is 0\n", t->name);
@@ -599,28 +611,34 @@ static void *worker_pipeline(void *shared, int step, void *in)
 		}
 		free(s->seq); s->seq = 0;
 		return s;
-    } else if (step == 2) { // dispatch sketch to buckets
-        step_t *s = (step_t*)in;
-		mm_idx_add(p->mi, s->a.n, s->a.a);
+    } else if (step == 2) { // step 2: dispatch sketch to buckets
+        step_t *s = (step_t*)in;	// contains the sketches to be processed
+		// s->a contains the sketches
+		mm_idx_add(p->mi, s->a.n, s->a.a);	// Add the sketches to the index
 		kfree(0, s->a.a); free(s);
 	}
     return 0;
 }
 
+// Index generation
 mm_idx_t *mm_idx_gen(mm_bseq_file_t *fp, int w, int k, int b, int flag, int mini_batch_size, int n_threads, uint64_t batch_size)
 {
+	// fp: ref seq file, w: window size, k: k-mer size, b: bucket bits, flag: flags, mini_batch_size: mini batch size, n_threads: number of threads, batch_size: batch size
 	pipeline_t pl;
 	if (fp == 0 || mm_bseq_eof(fp)) return 0;
-	memset(&pl, 0, sizeof(pipeline_t));
+	memset(&pl, 0, sizeof(pipeline_t));	// initialize pl with 0
+	
 	pl.mini_batch_size = (uint64_t)mini_batch_size < batch_size? mini_batch_size : batch_size;
 	pl.batch_size = batch_size;
 	pl.fp = fp;
 	pl.mi = mm_idx_init(w, k, b, flag);
 
+	// Read the sequence, compute minimizers and add them to the buckets of the index
 	kt_pipeline(n_threads < 3? n_threads : 3, worker_pipeline, &pl, 3);
 	if (mm_verbose >= 3)
 		fprintf(stderr, "[M::%s::%.3f*%.2f] collected minimizers\n", __func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0));
 
+	// Sort the minimizers and generate hash tables
 	mm_idx_post(pl.mi, n_threads);
 	if (mm_verbose >= 3)
 		fprintf(stderr, "[M::%s::%.3f*%.2f] sorted minimizers\n", __func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0));
@@ -826,16 +844,18 @@ mm_idx_reader_t *mm_idx_reader_open(const char *fn, const mm_idxopt_t *opt, cons
 {
 	int64_t is_idx;
 	mm_idx_reader_t *r;
-	is_idx = mm_idx_is_idx(fn);
+	// fn -> file name of the index file or ref_seq file 
+	is_idx = mm_idx_is_idx(fn);	// is_idx = 0 if fn is a reference sequence file and not an index file
 	if (is_idx < 0) return 0; // failed to open the index
+	// r: reader object
 	r = (mm_idx_reader_t*)calloc(1, sizeof(mm_idx_reader_t));
 	r->is_idx = is_idx;
 	if (opt) r->opt = *opt;
 	else mm_idxopt_init(&r->opt);
-	if (r->is_idx) {
+	if (r->is_idx) {	// open the index file
 		r->fp.idx = fopen(fn, "rb");
 		r->idx_size = is_idx;
-	} else r->fp.seq = mm_bseq_open(fn);
+	} else r->fp.seq = mm_bseq_open(fn);	// open the reference sequence file
 	if (fn_out) r->fp_out = fopen(fn_out, "wb");
 	return r;
 }
@@ -850,14 +870,18 @@ void mm_idx_reader_close(mm_idx_reader_t *r)
 
 mm_idx_t *mm_idx_reader_read(mm_idx_reader_t *r, int n_threads)
 {
-	mm_idx_t *mi;
-	if (r->is_idx) {
+	mm_idx_t *mi;	// index to be returned
+	// r->is_idx: 1 if the input is an index file, 0 if the input is a reference sequence file
+	if (r->is_idx) {	// <-- learned index case
+		// load prebuilt index
 		mi = mm_idx_load(r->fp.idx);
 		if (mi && mm_verbose >= 2 && (mi->k != r->opt.k || mi->w != r->opt.w || (mi->flag&MM_I_HPC) != (r->opt.flag&MM_I_HPC)))
 			fprintf(stderr, "[WARNING]\033[1;31m Indexing parameters (-k, -w or -H) overridden by parameters used in the prebuilt index.\033[0m\n");
 	} else
+		// build index from sequences
 		mi = mm_idx_gen(r->fp.seq, r->opt.w, r->opt.k, r->opt.bucket_bits, r->opt.flag, r->opt.mini_batch_size, n_threads, r->opt.batch_size);
 	if (mi) {
+		// Write the index to a file if requested
 		if (r->fp_out) mm_idx_dump(r->fp_out, mi);
 		mi->index = r->n_parts++;
 	}

@@ -211,14 +211,19 @@ static mm128_t *collect_seed_hits_heap(void *km, const mm_mapopt_t *opt, int max
 static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ, const mm_idx_t *mi, const char *qname, const mm128_v *mv, int qlen, int64_t *n_a, int *rep_len,
 								  int *n_mini_pos, uint64_t **mini_pos)
 {
+// mi: reference index, mv: minimizers of the query
 #ifdef MANUAL_PROFILING
 	uint64_t lookup_start = __rdtsc();
 #endif
 	int i, n_m;
 	mm_seed_t *m;
-	mm128_t *a;
+	mm128_t *a;	// a: seed hits
+
+	// look for minimizers in the query that are also in the reference (matches)
 	m = mm_collect_matches(km, &n_m, qlen, max_occ, opt->max_max_occ, opt->occ_dist, mi, mv, n_a, rep_len, n_mini_pos, mini_pos);
-	a = (mm128_t*)kmalloc(km, *n_a * sizeof(mm128_t));
+	a = (mm128_t*)kmalloc(km, *n_a * sizeof(mm128_t));	// allocate memory for seed hits
+
+	// Process each match to filter them and store them in a
 	for (i = 0, *n_a = 0; i < n_m; ++i) {
 		mm_seed_t *q = &m[i];
 		const uint64_t *r = q->cr;
@@ -245,6 +250,7 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 		}
 	}
 	kfree(km, m);
+	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
 #ifdef MANUAL_PROFILING
 	minimizer_lookup_time += __rdtsc() - lookup_start;
@@ -275,6 +281,7 @@ static mm_reg1_t *align_regs(const mm_mapopt_t *opt, const mm_idx_t *mi, void *k
 
 void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **seqs, int *n_regs, mm_reg1_t **regs, mm_tbuf_t *b, const mm_mapopt_t *opt, const char *qname)
 {
+	// mi: reference index
 	int i, j, rep_len, qlen_sum, n_regs0, n_mini_pos;
 	int max_chain_gap_qry, max_chain_gap_ref, is_splice = !!(opt->flag & MM_F_SPLICE), is_sr = !!(opt->flag & MM_F_SR);
 	uint32_t hash;
@@ -286,6 +293,7 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	km_stat_t kmst;
 	float chn_pen_gap, chn_pen_skip;
 
+	// compute the total length of query sequences
 	for (i = 0, qlen_sum = 0; i < n_segs; ++i)
 		qlen_sum += qlens[i], n_regs[i] = 0, regs[i] = 0;
 
@@ -296,18 +304,26 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	hash ^= __ac_Wang_hash(qlen_sum) + __ac_Wang_hash(opt->seed);
 	hash  = __ac_Wang_hash(hash);
 
+	/* 	
+		SEEDING: EXACT MATCHES
+		Look up the seeds in the hash table (index)
+	*/
+	// Collect minimizers from the query sequences
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
+	// Filter the minimizers based on their occurrence 
 	if (opt->q_occ_frac > 0.0f) mm_seed_mz_flt(b->km, &mv, opt->mid_occ, opt->q_occ_frac);
+	// Use the minimizers to find seed hits in the index, result stored in a
 	if (opt->flag & MM_F_HEAP_SORT) a = collect_seed_hits_heap(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos);
 	else a = collect_seed_hits(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos);
 
+	// Print seeds details
 	if (mm_dbg_flag & MM_DBG_PRINT_SEED) {
 		fprintf(stderr, "RS\t%d\n", rep_len);
 		for (i = 0; i < n_a; ++i)
 			fprintf(stderr, "SD\t%s\t%d\t%c\t%d\t%d\t%d\n", mi->seq[a[i].x<<1>>33].name, (int32_t)a[i].x, "+-"[a[i].x>>63], (int32_t)a[i].y, (int32_t)(a[i].y>>32&0xff),
 					i == 0? 0 : ((int32_t)a[i].y - (int32_t)a[i-1].y) - ((int32_t)a[i].x - (int32_t)a[i-1].x));
 	}
-
+	// CHAINING
 	// set max chaining gap on the query and the reference sequence
 	if (is_sr)
 		max_chain_gap_qry = qlen_sum > opt->max_gap? qlen_sum : opt->max_gap;
@@ -366,6 +382,7 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	b->frag_gap = max_chain_gap_ref;
 	b->rep_len = rep_len;
 
+	// ALIGN 
 	regs0 = mm_gen_regs(b->km, hash, qlen_sum, n_regs0, u, a, !!(opt->flag&MM_F_QSTRAND));
 	if (mi->n_alt) {
 		mm_mark_alt(mi, n_regs0, regs0);
@@ -455,17 +472,18 @@ typedef struct {
 	mm_tbuf_t **buf;
 } step_t;
 
+// WORKER alignment
 static void worker_for(void *_data, long i, int tid) // kt_for() callback
 {
     step_t *s = (step_t*)_data;
 	int qlens[MM_MAX_SEG], j, off = s->seg_off[i], pe_ori = s->p->opt->pe_ori;
-	const char *qseqs[MM_MAX_SEG];
+	const char *qseqs[MM_MAX_SEG];	// query sequences
 	double t = 0.0;
 	mm_tbuf_t *b = s->buf[tid];
 	assert(s->n_seg[i] <= MM_MAX_SEG);
 	//klocwork fix
 	memset(&qlens[0], 0, MM_MAX_SEG*sizeof(int));
-	if (mm_dbg_flag & MM_DBG_PRINT_QNAME) {
+	if (mm_dbg_flag & MM_DBG_PRINT_QNAME) {	// print query details
 		fprintf(stderr, "QR\t%s\t%d\t%d\n", s->seq[off].name, tid, s->seq[off].l_seq);
 		t = realtime();
 	}
@@ -473,22 +491,28 @@ static void worker_for(void *_data, long i, int tid) // kt_for() callback
 		if (s->n_seg[i] == 2 && ((j == 0 && (pe_ori>>1&1)) || (j == 1 && (pe_ori&1))))
 			mm_revcomp_bseq(&s->seq[off + j]);
 		qlens[j] = s->seq[off + j].l_seq;
-		qseqs[j] = s->seq[off + j].seq;
+		qseqs[j] = s->seq[off + j].seq;	// Prepare query sequences
 	}
+
+	// MAPPING -------------------------------------------------------------------------------------------------------------------
 	if (s->p->opt->flag & MM_F_INDEPEND_SEG) {
+		// Independent segment mapping
 		for (j = 0; j < s->n_seg[i]; ++j) {
 			mm_map_frag(s->p->mi, 1, &qlens[j], &qseqs[j], &s->n_reg[off+j], &s->reg[off+j], b, s->p->opt, s->seq[off+j].name);
+			// After mapping, representative lengths and fragment gapes are updated
 			s->rep_len[off + j] = b->rep_len;
 			s->frag_gap[off + j] = b->frag_gap;
 		}
-	} else {
+	} else { // Maps all fragments toghether
 		mm_map_frag(s->p->mi, s->n_seg[i], qlens, qseqs, &s->n_reg[off], &s->reg[off], b, s->p->opt, s->seq[off].name);
 		for (j = 0; j < s->n_seg[i]; ++j) {
 			s->rep_len[off + j] = b->rep_len;
 			s->frag_gap[off + j] = b->frag_gap;
 		}
 	}
-	for (j = 0; j < s->n_seg[i]; ++j) // flip the query strand and coordinate to the original read strand
+
+	// flip the query strand and coordinate to the original read strand if necesary
+	for (j = 0; j < s->n_seg[i]; ++j)
 		if (s->n_seg[i] == 2 && ((j == 0 && (pe_ori>>1&1)) || (j == 1 && (pe_ori&1)))) {
 			int k, t;
 			mm_revcomp_bseq(&s->seq[off + j]);
@@ -500,6 +524,8 @@ static void worker_for(void *_data, long i, int tid) // kt_for() callback
 				r->rev = !r->rev;
 			}
 		}
+		
+	// print query details
 	if (mm_dbg_flag & MM_DBG_PRINT_QNAME)
 		fprintf(stderr, "QT\t%s\t%d\t%.6f\n", s->seq[off].name, tid, realtime() - t);
 }
@@ -578,16 +604,19 @@ static void merge_hits(step_t *s)
 static void *worker_pipeline(void *shared, int step, void *in)
 {
 	int i, j, k;
+
     pipeline_t *p = (pipeline_t*)shared;
     if (step == 0) { // step 0: read sequences
 		int with_qual = (!!(p->opt->flag & MM_F_OUT_SAM) && !(p->opt->flag & MM_F_NO_QUAL));
 		int with_comment = !!(p->opt->flag & MM_F_COPY_COMMENT);
 		int frag_mode = (p->n_fp > 1 || !!(p->opt->flag & MM_F_FRAG_MODE));
         step_t *s;
+        
         s = (step_t*)calloc(1, sizeof(step_t));
 		if (p->n_fp > 1) s->seq = mm_bseq_read_frag2(p->n_fp, p->fp, p->mini_batch_size, with_qual, with_comment, &s->n_seq);
 		else s->seq = mm_bseq_read3(p->fp[0], p->mini_batch_size, with_qual, with_comment, frag_mode, &s->n_seq);
-		if (s->seq) {
+		
+		if (s->seq) {	// Successfully read sequences
 			s->p = p;
 			for (i = 0; i < s->n_seq; ++i)
 				s->seq[i].rid = p->n_processed++;
@@ -607,7 +636,7 @@ static void *worker_pipeline(void *shared, int step, void *in)
 					j = i;
 				}
 			return s;
-		} else free(s);
+		} else free(s);	// Failed to read sequences
     } else if (step == 1) { // step 1: map
 		if (p->n_parts > 0) merge_hits((step_t*)in);
 		else kt_for(p->n_threads, worker_for, in, ((step_t*)in)->n_frag);
@@ -696,19 +725,26 @@ int mm_map_file_frag(const mm_idx_t *idx, int n_segs, const char **fn, const mm_
 {
 	int i, pl_threads;
 	pipeline_t pl;
-	if (n_segs < 1) return -1;
+	if (n_segs < 1) return -1;	// Check the number of segments
+
 	memset(&pl, 0, sizeof(pipeline_t));
 	pl.n_fp = n_segs;
-	pl.fp = open_bseqs(pl.n_fp, fn);
-	if (pl.fp == 0) return -1;
+	pl.fp = open_bseqs(pl.n_fp, fn);	// Open the input (query) files
+	if (pl.fp == 0) return -1;	// Failed to open the input files
+
+	// Initializations
 	pl.opt = opt, pl.mi = idx;
 	pl.n_threads = n_threads > 1? n_threads : 1;
 	pl.mini_batch_size = opt->mini_batch_size;
+
 	if (opt->split_prefix)
 		pl.fp_split = mm_split_init(opt->split_prefix, idx);
 	pl_threads = n_threads == 1? 1 : (opt->flag&MM_F_2_IO_THREADS)? 3 : 2;
+
+	// Run the pipeline -> WORKER_PIPELINE **********
 	kt_pipeline(pl_threads, worker_pipeline, &pl, 3);
 
+	// Free the memory allocated 
 	free(pl.str.s);
 	if (pl.fp_split) fclose(pl.fp_split);
 	for (i = 0; i < pl.n_fp; ++i)

@@ -39,11 +39,11 @@ preset=$2
 
 cd $ABS_DIRECTORY
 touch temp_read.fastq
-./minimap2  -ax $2 $1 temp_read.fastq >/dev/null
+./minimap2  -ax $2 $1 temp_read.fastq >/dev/null        # minimap2 is used to generate the key-value index (the necessary minimizers)
 rm temp_read.fastq
-kv_file=$1"_"$2"_minimizers_key_value_sorted"
+kv_file=$1"_"$2"_minimizers_key_value_sorted"   # name of the file to store the key-value index
 
-full_path=`readlink -f $kv_file`
+full_path=`readlink -f $kv_file`    # get the full path of the file
 
 cd $ABS_DIRECTORY/ext/TAL/
 ./build-lisa-hash-index $full_path

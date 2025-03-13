@@ -52,8 +52,8 @@ uint64_t minimizer_lookup_time, alignment_time, dp_time, rmq_time, rmq_t1, rmq_t
 bool enable_vect_dp_chaining = false;
 
 #ifdef LISA_HASH
-#include "lisa_hash.h"
-lisa_hash<uint64_t, uint64_t> *lh;
+#include "lisa_hash.h"				// Include the lisa_hash.h file
+lisa_hash<uint64_t, uint64_t> *lh;	// Pointer to a lisa_hash object (hash table with key and value of type uint64_t)
 #endif
 
 // New memory allocation approach for alignment optimizations
@@ -77,17 +77,23 @@ int km_top;
 #include <sys/resource.h>
 #include <sys/time.h>
 
-void liftrlimit()
+void liftrlimit()	// Function used to lift the memory limit
 {
 	struct rlimit r;
 	getrlimit(RLIMIT_AS, &r);
-	r.rlim_cur = r.rlim_max;
+	r.rlim_cur = r.rlim_max;	// Set the current memory limit to the maximum memory limit (removing restrictions on the address space)
 	setrlimit(RLIMIT_AS, &r);
 }
 #else
 void liftrlimit() {}
 #endif
 
+// Array used to specify long-form command line options
+// Each element is a struct with three fields:
+// 1. The long-form option name
+// 2. Whether the option requires an argument
+// 3. The option's short-form equivalent (or a unique integer if no short-form equivalent exists)
+// The array must be terminated with an element containing all zeros (as sentinel)
 static ko_longopt_t long_options[] = {
 	{ "bucket-bits",    ko_required_argument, 300 },
 	{ "mb-size",        ko_required_argument, 'K' },
@@ -154,11 +160,14 @@ static ko_longopt_t long_options[] = {
 	{ 0, 0, 0 }
 };
 
+// Function used to parse numerical strings that include suffixes as k,m,g and convert them to integers
 static inline int64_t mm_parse_num2(const char *str, char **q)
 {
 	double x;
 	char *p;
+	// Convert string to double and p points to the first character not converted (if you have 100k then p will point to k)
 	x = strtod(str, &p);
+	// Check if the character pointed by p is 'G', 'M' or 'K' and multiply x by 1e9, 1e6 or 1e3 respectively
 	if (*p == 'G' || *p == 'g') x *= 1e9, ++p;
 	else if (*p == 'M' || *p == 'm') x *= 1e6, ++p;
 	else if (*p == 'K' || *p == 'k') x *= 1e3, ++p;
@@ -171,6 +180,7 @@ static inline int64_t mm_parse_num(const char *str)
 	return mm_parse_num2(str, 0);
 }
 
+// Function used to ensure that only valid "yes" or "no" arguments are accepted for the specified long_option
 static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const char *arg, int yes_to_set)
 {
 	if (yes_to_set) {
@@ -183,7 +193,6 @@ static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const
 		else fprintf(stderr, "[WARNING]\033[1;31m option '--%s' only accepts 'yes' or 'no'.\033[0m\n", long_options[long_idx].name);
 	}
 }
-
 
 int main(int argc, char *argv[])
 {
@@ -210,6 +219,7 @@ int main(int argc, char *argv[])
 #endif
 		fprintf(stderr, "-----------------------------\n");
 
+	// String containing all the short-form options that minimap2 accepts (if an option requires an argument, a colon is added after the option)
 	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:O:E:m:N:Qu:R:hF:LC:yYPo:e:U:";
 	ketopt_t o = KETOPT_INIT;
 	mm_mapopt_t opt;
@@ -218,32 +228,38 @@ int main(int argc, char *argv[])
 	char *fnw = 0, *rg = 0, *junc_bed = 0, *s, *alt_list = 0;
 	FILE *fp_help = stderr;
 	mm_idx_reader_t *idx_rdr;
-	mm_idx_t *mi;
+	mm_idx_t *mi;		// mi : Pointer to the minimap2 index
 
 	mm_verbose = 3;
 	liftrlimit();
-	mm_realtime0 = realtime();
-	mm_set_opt(0, &ipt, &opt);
+	mm_realtime0 = realtime();	// Get the current time in seconds
+	mm_set_opt(0, &ipt, &opt);	// Function used to set the values for the index and mapping options -> since the first argument is 0, the default values are used
 	string preset_arg = "";
 
+	// --> PROCESS COMMAND LINE ARGUMENTS <--
+	// ketopt -> used to parse command line options
+	// The function returns the next option character found in the command line
+	// Continue parsing the command line until all options have been processed
 	while ((c = ketopt(&o, argc, argv, 1, opt_str, long_options)) >= 0) { // test command line options and apply option -x/preset first
-		if (c == 'x') {
+		if (c == 'x') {  // -x: preset, option used to apply a preset by the user
 			preset_arg +=  (string) o.arg;
-			if (mm_set_opt(o.arg, &ipt, &opt) < 0) {
+			if (mm_set_opt(o.arg, &ipt, &opt) < 0) {	// Indicates that the preset is not valid/unrecognized
 				fprintf(stderr, "[ERROR] unknown preset '%s'\n", o.arg);
 				return 1;
 			}
-		} else if (c == ':') {
+		} else if (c == ':') {	// An option requiring an argument was provided without the argument
 			fprintf(stderr, "[ERROR] missing option argument\n");
 			return 1;
-		} else if (c == '?') {
+		} else if (c == '?') {	// Unknown option was encountered
 			fprintf(stderr, "[ERROR] unknown option in \"%s\"\n", argv[o.i - 1]);
 			return 1;
 		}
 	}
-	o = KETOPT_INIT;
+	o = KETOPT_INIT;	// Reset the ketopt_t structure to its initial state
 
+	// Continue parsing the command line options
 	while ((c = ketopt(&o, argc, argv, 1, opt_str, long_options)) >= 0) {
+		// Short-form options, the corresponding values are parsed and stored in the appropriate variables
 		if (c == 'w') ipt.w = atoi(o.arg);
 		else if (c == 'k') ipt.k = atoi(o.arg);
 		else if (c == 'H') ipt.flag |= MM_I_HPC;
@@ -286,6 +302,7 @@ int main(int argc, char *argv[])
 				}
 			}
 		}
+		// Long-form options, the corresponding values are parsed and stored in the appropriate variables
 		else if (c == 300) ipt.bucket_bits = atoi(o.arg); // --bucket-bits
 		else if (c == 302) opt.seed = atoi(o.arg); // --seed
 		else if (c == 303) mm_dbg_flag |= MM_DBG_NO_KALLOC; // --no-kalloc
@@ -392,20 +409,29 @@ int main(int argc, char *argv[])
 			opt.e = opt.e2 = strtol(o.arg, &s, 10);
 			if (*s == ',') opt.e2 = strtol(s + 1, &s, 10);
 		}
-	}
+	} //ENDWHILE
+
+	// Check if the --splice option is used with --frag (conflicting options, cannot be used together)
 	if ((opt.flag & MM_F_SPLICE) && (opt.flag & MM_F_FRAG_MODE)) {
 		fprintf(stderr, "[ERROR]\033[1;31m --splice and --frag should not be specified at the same time.\033[0m\n");
 		return 1;
 	}
+	
+	// Check if the fnw is not set (-d) and if the MM_F_CIGAR flag is not set (--cs output in PAF format)
 	if (!fnw && !(opt.flag&MM_F_CIGAR))
-		ipt.flag |= MM_I_NO_SEQ;
+		ipt.flag |= MM_I_NO_SEQ;	// Set the MM_I_NO_SEQ flag in the index options (no sequence data be included in the output)
+	
+	// Validations checks on the options
 	if (mm_check_opt(&ipt, &opt) < 0)
 		return 1;
+
+	// Check if best_n is set to 0 and in this case, adjust it to the previous value	
 	if (opt.best_n == 0) {
 		fprintf(stderr, "[WARNING]\033[1;31m changed '-N 0' to '-N %d --secondary=no'.\033[0m\n", old_best_n);
 		opt.best_n = old_best_n, opt.flag |= MM_F_NO_PRINT_2ND;
 	}
 
+	// Display the help message if the help option is set or when the program is invoked without necessary arguments
 	if (argc == o.ind || fp_help == stdout) {
 		fprintf(fp_help, "Usage: minimap2 [options] <target.fa>|<target.idx> [query.fa] [...]\n");
 		fprintf(fp_help, "Options:\n");
@@ -461,16 +487,28 @@ int main(int argc, char *argv[])
 		return fp_help == stdout? 0 : 1;
 	}
 
+	// --> FILES VERIFICATION <--
+
+	// Check if the program is running in "sr" (short read) mode and if more than 2 query files are provided (o.ind is the index of the first non-option argument)
+	// sr mode is used to map short reads against a reference
 	if ((opt.flag & MM_F_SR) && argc - o.ind > 3) {
 		fprintf(stderr, "[ERROR] incorrect input: in the sr mode, please specify no more than two query files.\n");
 		return 1;
 	}
+
+	// preset_arg: contains the name of the file that stores the built learned hash table INDEX
 	preset_arg = (string)argv[o.ind] + "_" + preset_arg + "_minimizers_key_value_sorted";
+	
+	// Open the first file indicated (index file) and check if it was opened successfully
 	idx_rdr = mm_idx_reader_open(argv[o.ind], &ipt, fnw);
 	if (idx_rdr == 0) {
 		fprintf(stderr, "[ERROR] failed to open file '%s': %s\n", argv[o.ind], strerror(errno));
 		return 1;
 	}
+
+	// Check if the index file is not an index file (is_idx is set to 0) and if the query file is not provided
+	// If is_idx is set to 0, the index file is the reference database file and the query file is required
+	// If the query file is not provided, an error message is displayed (missing input because non-option arg < 2)
 	if (!idx_rdr->is_idx && fnw == 0 && argc - o.ind < 2) {
 		fprintf(stderr, "[ERROR] missing input: please specify a query file to map or option -d to keep the index\n");
 		mm_idx_reader_close(idx_rdr);
@@ -480,64 +518,107 @@ int main(int argc, char *argv[])
 		fprintf(stderr, "[WARNING]\033[1;31m `-N 0' reduces alignment accuracy. Please use --secondary=no to suppress secondary alignments.\033[0m\n");
 	// klocwork fix
 	assert(n_threads > 0 && n_threads < INT_MAX);
+	
+	// ---------------------------------------------------------------------------------------------------
+	// --> INDEX LOADING OR BUILDING <--
+	// ---------------------------------------------------------------------------------------------------
+
+	// WHILE loop that iterates over the index
+	// mm_idx_reader_read -> used to read the index file or build the index
+	// If an index file is provided, the index is read from the file
+	// If an index file is not provided, the index is built from the reference database file
+	// The function only returns an index for part of the sequences so needs to be repeated until all sequences are readed
+	// ---------------------------------------------------------------------------------------------------
+	// ---------------------------------------- mm_idx_reader_read ---------------------------------------
+	// ---------------------------------------------------------------------------------------------------
+	// In learned index mode, the index is loaded from the prebuilt index file
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
+		// The prebuilt index doesn't contain sequences
 		if ((opt.flag & MM_F_CIGAR) && (mi->flag & MM_I_NO_SEQ)) {
 			fprintf(stderr, "[ERROR] the prebuilt index doesn't contain sequences.\n");
 			mm_idx_destroy(mi);
 			mm_idx_reader_close(idx_rdr);
 			return 1;
 		}
+
+		// Check if the output has to be in SAM format and if the index has only one part
+		// If the index has only one part, the SAM header is written
 		if ((opt.flag & MM_F_OUT_SAM) && idx_rdr->n_parts == 1) {
-			if (mm_idx_reader_eof(idx_rdr)) {
+			if (mm_idx_reader_eof(idx_rdr)) {	// Check if the end of the index file has been reached
 				if (opt.split_prefix == 0)
+					// Write the SAM header with the index
 					ret = mm_write_sam_hdr(mi, rg, MM_VERSION, argc, argv);
 				else
+					// Write the SAM header without the index and with the split prefix
 					ret = mm_write_sam_hdr(0, rg, MM_VERSION, argc, argv);
 			} else {
+				// Since the end of the index file has not been reached, this means that the index is a multi-part index
 				ret = mm_write_sam_hdr(0, rg, MM_VERSION, argc, argv);
 				if (opt.split_prefix == 0 && mm_verbose >= 2)
 					fprintf(stderr, "[WARNING]\033[1;31m For a multi-part index, no @SQ lines will be outputted. Please use --split-prefix.\033[0m\n");
 			}
+			// Check if the SAM header was not written successfully
+			// If the SAM header was not written successfully, the index is destroyed and the program is terminated
 			if (ret != 0) {
 				mm_idx_destroy(mi);
 				mm_idx_reader_close(idx_rdr);
 				return 1;
 			}
 		}
+
+		// Provide information about the index loading or building process
 		if (mm_verbose >= 3)
 			fprintf(stderr, "[M::%s::%.3f*%.2f] loaded/built the index for %d target sequence(s)\n",
 					__func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0), mi->n_seq);
+		
+		// Check if the mapping options have been updated
 		if (argc != o.ind + 1) mm_mapopt_update(&opt, mi);
+		
+		// If the verbose level is set to 3, the index statistics will be displayed
 		if (mm_verbose >= 3) mm_idx_stat(mi);
-#ifdef LISA_INDEX
-		mm_idx_dump_hash(preset_arg.c_str(), mi);
+#ifdef LISA_INDEX	// For the case of the LISA index
+		mm_idx_dump_hash(preset_arg.c_str(), mi);	// Processes the index and stores the hash table in a file
 #endif
-		if (junc_bed) mm_idx_bed_read(mi, junc_bed, 1);
+		// If a junction BED file is provided, attempt to read the file
+		if (junc_bed) mm_idx_bed_read(mi, junc_bed, 1);	
+		// If an alternative index list is provided, attempt to read the list
 		if (alt_list) mm_idx_alt_read(mi, alt_list);
+
+		// Check if query files are provided (o.ind correspond to the first non-option argument which is the reference sequence file)
 		if (argc - (o.ind + 1) == 0) {
-			mm_idx_destroy(mi);
+			mm_idx_destroy(mi);	// Destroy the index
 			continue; // no query files
 		}
-		ret = 0;
+		ret = 0;	// Variable used to store the return value of the mapping functions
+
+// ----------------------------------------------------------------------------------------------------------------
+// ----------------------------------------------- LISA INDEX HASH ------------------------------------------------
+// ----------------------------------------------------------------------------------------------------------------
 #ifdef LISA_HASH
 	fprintf(stderr, "Using LISA_HASH..\n");
-	mm_idx_destroy_mm_hash(mi);
+	mm_idx_destroy_mm_hash(mi);		// Destruction of any existing hash
 	char* prefix;
-	lh = new lisa_hash<uint64_t, uint64_t>(preset_arg, prefix);
+	lh = new lisa_hash<uint64_t, uint64_t>(preset_arg, prefix); // Instantiate the LISA hash by providing the built index file (preset_arg)
 	fprintf(stderr, "Loading done.\n");
 //	total_time =  __rdtsc();
 //	fprintf(stderr, "\nIndexing Real time: %.3f sec;\n", realtime() - mapping_time);
 #endif
 	mm_realtime0 = realtime();
 		if (!(opt.flag & MM_F_FRAG_MODE)) {
+			// No --frag option is set, the query files are mapped one by one
+			// The mapping is performed by the mm_map_file function
 			for (i = o.ind + 1; i < argc; ++i) {
 				ret = mm_map_file(mi, argv[i], &opt, n_threads);
+				// Check if the mapping was not successful
 				if (ret < 0) break;
 			}
 		} else {
+			// The --frag option is set, the query files are mapped as fragments
 			ret = mm_map_file_frag(mi, argc - (o.ind + 1), (const char**)&argv[o.ind + 1], &opt, n_threads);
 		}
+
+// Destroy the index after the mapping is completed, ensuring that memory is properly managed
 		//mm_idx_destroy(mi);
 //klocwork fix
 #ifdef LISA_HASH
@@ -545,17 +626,25 @@ int main(int argc, char *argv[])
 #else
 		mm_idx_destroy(mi);
 #endif
+		
+		// Check if the mapping was not successful
+		// If the mapping was not successful, an error message is displayed and the program is terminated
 		if (ret < 0) {
 			fprintf(stderr, "ERROR: failed to map the query file\n");
 			exit(EXIT_FAILURE);
 		}
 	}
-	n_parts = idx_rdr->n_parts;
-	mm_idx_reader_close(idx_rdr);
+	// ENDWHILE
 
+	n_parts = idx_rdr->n_parts;
+	mm_idx_reader_close(idx_rdr);	// Close the index file and free the memory allocated for the index reader
+
+	// Check if the split_prefix option is set
 	if (opt.split_prefix)
+		// Merge the split output files
 		mm_split_merge(argc - (o.ind + 1), (const char**)&argv[o.ind + 1], &opt, n_parts);
 
+	// Check if the output was written successfully
 	if (fflush(stdout) == EOF) {
 		perror("[ERROR] failed to write the results");
 		exit(EXIT_FAILURE);
