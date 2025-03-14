@@ -35,6 +35,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <stdlib.h>
 #include<algorithm>
 #include <x86intrin.h>
+#include "metrics.h"
 
 #ifdef LISA_HASH
 #include "lisa_hash.h"
@@ -67,7 +68,7 @@ void mm_seed_mz_flt(void *km, mm128_v *mv, int32_t q_occ_max, float q_occ_frac)
 	mv->n = j;
 }
 
-mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, int32_t *n_m_)
+mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, int32_t *n_m_, long thread_index)
 {
 //#ifdef MANUAL_PROFILING
 //	uint64_t lookup_start = __rdtsc();
@@ -82,6 +83,8 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	uint64_t* minimizers = (uint64_t*) malloc((mv->n)*sizeof(uint64_t));
 	int64_t* lisa_pos = (int64_t*) malloc((max(32, (int)mv->n))* sizeof(int64_t));
 
+	// iterate over the minimizers of the query (mv)
+	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
 	for (size_t i = 0; i < mv->n; i++) {
 		mm128_t *p = &mv->a[i];
 		minimizers[i] = p->x>>8;
@@ -95,7 +98,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// ----------------------------------------------------------------------
 	// What I have to measure: seeding matches !!!!
 	// ----------------------------------------------------------------------
-	lh->mm_idx_get_batched(minimizers, mv->n, lisa_pos, cr_batch, t_batch); 
+	lh->mm_idx_get_batched(minimizers, mv->n, lisa_pos, cr_batch, t_batch, thread_index); 
 //-----------------------------------
 
 #endif
@@ -125,6 +128,16 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 #endif
 		// t: number of minimizers in the reference index (positions)
 		if (t == 0) continue;
+
+		// num_matches [metrics]----------------------------------------------------------------
+		if (t == 1){	
+			num_exact_matches[thread_index]++;
+			num_mm_matched[thread_index]++;
+		}else{
+			num_exact_matches[thread_index] += t;
+			num_mm_matched[thread_index]++;
+		}
+
 		// store the minimizer and its details in the matches structure
 		q = &m[k++];
 		q->q_pos = q_pos, q->q_span = q_span, q->cr = cr, q->n = t, q->seg_id = p->y >> 32;
@@ -189,7 +202,7 @@ void mm_seed_select(int32_t n, mm_seed_t *a, int len, int max_occ, int max_max_o
 	}
 }
 
-mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int max_max_occ, int dist, const mm_idx_t *mi, const mm128_v *mv, int64_t *n_a, int *rep_len, int *n_mini_pos, uint64_t **mini_pos)
+mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int max_max_occ, int dist, const mm_idx_t *mi, const mm128_v *mv, int64_t *n_a, int *rep_len, int *n_mini_pos, uint64_t **mini_pos, long thread_index)
 {
 	// m: minimizers of matches, n_m: number of matches
 	int rep_st = 0, rep_en = 0, n_m, n_m0;
@@ -197,7 +210,7 @@ mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int ma
 	mm_seed_t *m;
 	*n_mini_pos = 0;
 	*mini_pos = (uint64_t*)kmalloc(km, mv->n * sizeof(uint64_t));
-	m = mm_seed_collect_all(km, mi, mv, &n_m0);
+	m = mm_seed_collect_all(km, mi, mv, &n_m0, thread_index);
 	// filter out minimizers matches
 	if (dist > 0 && max_max_occ > max_occ) {
 		mm_seed_select(n_m0, m, qlen, max_occ, max_max_occ, dist);

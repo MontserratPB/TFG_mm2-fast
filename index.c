@@ -447,7 +447,7 @@ int32_t mm_idx_cal_max_occ(const mm_idx_t *mi, float f)
  * Sort and generate hash tables *
  *********************************/
 
-static void worker_post(void *g, long i, int tid)
+static void worker_post(void *g, long i, int tid, long thread_index)
 {
 	int n, n_keys;
 	size_t j, start_a, start_p;

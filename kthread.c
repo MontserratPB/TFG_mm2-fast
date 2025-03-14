@@ -24,7 +24,7 @@ typedef struct kt_for_t {
 	int n_threads;
 	long n;
 	ktf_worker_t *w;
-	void (*func)(void*,long,int);
+	void (*func)(void*,long,int,long);
 	void *data;
 } kt_for_t;
 
@@ -42,17 +42,18 @@ static void *ktf_worker(void *data)
 {
 	ktf_worker_t *w = (ktf_worker_t*)data;
 	long i;
+	long original_i = w->i;
 	for (;;) {
 		i = __sync_fetch_and_add(&w->i, w->t->n_threads);
 		if (i >= w->t->n) break;
-		w->t->func(w->t->data, i, w - w->t->w);
+		w->t->func(w->t->data, i, w - w->t->w, original_i);
 	}
 	while ((i = steal_work(w->t)) >= 0)
-		w->t->func(w->t->data, i, w - w->t->w);
+		w->t->func(w->t->data, i, w - w->t->w, original_i);
 	pthread_exit(0);
 }
 
-void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
+void kt_for(int n_threads, void (*func)(void*,long,int,long), void *data, long n)
 {
 	if (n_threads > 1) {
 		int i;
@@ -61,14 +62,19 @@ void kt_for(int n_threads, void (*func)(void*,long,int), void *data, long n)
 		t.func = func, t.data = data, t.n_threads = n_threads, t.n = n;
 		t.w = (ktf_worker_t*)calloc(n_threads, sizeof(ktf_worker_t));
 		tid = (pthread_t*)calloc(n_threads, sizeof(pthread_t));
-		for (i = 0; i < n_threads; ++i)
+
+		for (i = 0; i < n_threads; ++i){
 			t.w[i].t = &t, t.w[i].i = i;
-		for (i = 0; i < n_threads; ++i) pthread_create(&tid[i], 0, ktf_worker, &t.w[i]);
+			//fprintf(stderr, "[M::%s] num_thread: %d\n", __func__, i);
+		}
+		for (i = 0; i < n_threads; ++i){
+			pthread_create(&tid[i], 0, ktf_worker, &t.w[i]);
+		} 
 		for (i = 0; i < n_threads; ++i) pthread_join(tid[i], 0);
 		free(tid); free(t.w);
 	} else {
 		long j;
-		for (j = 0; j < n; ++j) func(data, j, 0);
+		for (j = 0; j < n; ++j) func(data, j, 0, 0);
 	}
 }
 

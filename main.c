@@ -45,6 +45,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <stdint.h>
 #include <unistd.h>
 #include <climits>
+#include "metrics.h"
 using namespace std;
 uint64_t avg;
 uint64_t minimizer_lookup_time, alignment_time, dp_time, rmq_time, rmq_t1, rmq_t2, rmq_t3, rmq_t4;
@@ -532,6 +533,8 @@ int main(int argc, char *argv[])
 	// ---------------------------------------- mm_idx_reader_read ---------------------------------------
 	// ---------------------------------------------------------------------------------------------------
 	// In learned index mode, the index is loaded from the prebuilt index file
+	set_num_threads(n_threads);	// Set the number of threads to be used by the program
+	
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
