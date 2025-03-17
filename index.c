@@ -50,6 +50,8 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <vector>
 #include <algorithm>
 #include <x86intrin.h>
+#include "./metrics/metrics.h"
+
 using namespace std;
 //klocwork fix
 #define validate_int(x) (assert(INT_MIN <= x && x <= INT_MAX));
@@ -161,7 +163,7 @@ void mm_idx_destroy(mm_idx_t *mi)
 	free(mi->B); free(mi->S); free(mi);
 }
 
-const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n)
+const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thread_index)
 {
 	int mask = (1<<mi->b) - 1;	// mask to retrieve the bucket
 	khint_t k;
@@ -170,6 +172,16 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n)
 	
 	*n = 0; // n: number of positions of the minimizer
 	if (h == 0) return 0;
+
+	// Store the times we access the reference index
+	if (!accessed[thread_index] && num_index_accesses[thread_index] == 0) {
+		accessed[thread_index] = true;
+		//fprintf(stderr, "[M::%s] INDEX ACCESSED (%d), num_accesses: %d\n", __func__, thread_index, num_index_accesses[thread_index]);
+	}
+	if (accessed[thread_index]){
+		num_index_accesses[thread_index]++;
+	}
+
 	// look up minimizer in the hash table -> return k: index of the minimizer
 	k = kh_get(idx, h, minier>>mi->b<<1);
 	// if the minimizer is not found

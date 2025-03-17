@@ -40,7 +40,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include "bseq.h"
 #include "khash.h"
 #include <x86intrin.h>
-#include "metrics.h"
+#include "./metrics/metrics.h"
 
 #ifdef MANUAL_PROFILING
 extern uint64_t minimizer_lookup_time;
@@ -216,6 +216,9 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 #ifdef MANUAL_PROFILING
 	uint64_t lookup_start = __rdtsc();
 #endif
+	// Execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	double time = realtime();
+
 	int i, n_m;
 	mm_seed_t *m;
 	mm128_t *a;	// a: seed hits
@@ -253,6 +256,11 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	kfree(km, m);
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
+
+	// Obtain the time taken for the lookup of the seeding
+	double exec_time = realtime() - time;
+	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
+
 #ifdef MANUAL_PROFILING
 	minimizer_lookup_time += __rdtsc() - lookup_start;
 #endif

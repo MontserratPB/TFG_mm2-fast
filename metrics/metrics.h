@@ -17,15 +17,19 @@ extern int* num_total_index_accesses; // Array to store the total number of acce
 extern int* accesses_w0_range_adjustments; // Array to store the number of accesses to the index without range adjustments per thread
 extern int* accesses_w1_range_adjustment; // Array to store the number of accesses to the index with 1 range adjustment per thread
 extern int* accesses_w2_range_adjustments; // Array to store the number of accesses to the index with 2 range adjustments per thread
+extern int* accesses_w3_range_adjustments; // Array to store the number of accesses to the index with 3 range adjustments per thread
 extern int* accesses_w4_range_adjustments; // Array to store the number of accesses to the index with 4 range adjustments per thread
+extern int* accesses_w5_range_adjustments; // Array to store the number of accesses to the index with 5 range adjustments per thread
+extern int* accesses_w6_range_adjustments; // Array to store the number of accesses to the index with 6 range adjustments per thread
+extern int* accesses_w7_range_adjustments; // Array to store the number of accesses to the index with 7 range adjustments per thread
 extern int* accesses_w8_range_adjustments; // Array to store the number of accesses to the index with 8 range adjustments per thread
 extern int* accesses_wmore8_range_adjustments; // Array to store the number of accesses to the index with more than 8 range adjustments per thread
-extern int* accesses_wnoninc_range_adjustments; // Array to store the number of accesses to the index with non-included range adjustments per thread
 
 extern int* num_exact_matches; // Array to store the number of exact matches per thread
 extern int* num_mm_matched; // Array to store the number of queries matched per thread
 extern int* total_num_mm; // Array to store the total number of minimizers per thread
-extern double* exec_real_time_seeding; // Array to store the execution time per thread
+extern double* exec_real_time_seeding; // Array to store the execution time of the seeding per thread
+extern double* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
 
 void set_num_threads(int num_threads);
 

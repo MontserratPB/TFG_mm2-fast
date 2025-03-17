@@ -46,4 +46,4 @@ kv_file=$1"_"$2"_minimizers_key_value_sorted"   # name of the file to store the 
 full_path=`readlink -f $kv_file`    # get the full path of the file
 
 cd $ABS_DIRECTORY/ext/TAL/
-./build-lisa-hash-index $full_path
+./build-lisa-hash-index.exe $full_path

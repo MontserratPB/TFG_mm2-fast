@@ -45,7 +45,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <stdint.h>
 #include <unistd.h>
 #include <climits>
-#include "metrics.h"
+#include "./metrics/metrics.h"
 using namespace std;
 uint64_t avg;
 uint64_t minimizer_lookup_time, alignment_time, dp_time, rmq_time, rmq_t1, rmq_t2, rmq_t3, rmq_t4;
@@ -534,7 +534,7 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 	// In learned index mode, the index is loaded from the prebuilt index file
 	set_num_threads(n_threads);	// Set the number of threads to be used by the program
-	
+
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
@@ -652,6 +652,87 @@ int main(int argc, char *argv[])
 		perror("[ERROR] failed to write the results");
 		exit(EXIT_FAILURE);
 	}
+
+	// ---------------------------------------------------------------------------------------------------
+	// ---------------------------------------------- METRICS --------------------------------------------
+	// ---------------------------------------------------------------------------------------------------
+	// Obtain and display the metrics
+	int used_threads = 0;
+	int index_accesses = 0;	// Number of index accesses (finals)
+	int total_index_accesses = 0;	// Total number of index accesses (finals + range adjustments)
+
+	// Range adjustments
+	int total_accesses_w0_range_adjustments = 0;	// Total number of index accesses without range adjustments
+	int total_accesses_w1_range_adjustments = 0;	// Total number of index accesses with 1 range adjustment
+	int total_accesses_w2_range_adjustments = 0;	// Total number of index accesses with 2 range adjustments
+	int total_accesses_w3_range_adjustments = 0;	// Total number of index accesses with 3 range adjustments
+	int total_accesses_w4_range_adjustments = 0;	// Total number of index accesses with 4 range adjustments
+	int total_accesses_w5_range_adjustments = 0;	// Total number of index accesses with 5 range adjustments
+	int total_accesses_w6_range_adjustments = 0;	// Total number of index accesses with 6 range adjustments
+	int total_accesses_w7_range_adjustments = 0;	// Total number of index accesses with 7 range adjustments
+	int total_accesses_w8_range_adjustments = 0;	// Total number of index accesses with 8 range adjustments
+	int total_accesses_wmore8_range_adjustments = 0;	// Total number of index accesses with more than 8 range adjustments
+
+	// Matches
+	int total_exact_matches = 0;
+	int total_mm_matched = 0;
+	int total_mm = 0;
+
+	// Execution time
+	double total_exec_time = 0;
+	double avg_exec_time_seeding = 0;
+	double total_exec_time_lookup = 0;
+	double avg_exec_time_lookup = 0;
+
+	// Iterate over the threads
+	for (i=0; i<max_num_threads; i++) {
+		if (accessed[i]){
+			used_threads++;
+			index_accesses += num_index_accesses[i];
+			total_index_accesses += num_total_index_accesses[i];
+			
+			total_accesses_w0_range_adjustments += accesses_w0_range_adjustments[i];
+			total_accesses_w1_range_adjustments += accesses_w1_range_adjustment[i];
+			total_accesses_w2_range_adjustments += accesses_w2_range_adjustments[i];
+			total_accesses_w3_range_adjustments += accesses_w3_range_adjustments[i];
+			total_accesses_w4_range_adjustments += accesses_w4_range_adjustments[i];
+			total_accesses_w5_range_adjustments += accesses_w5_range_adjustments[i];
+			total_accesses_w6_range_adjustments += accesses_w6_range_adjustments[i];
+			total_accesses_w7_range_adjustments += accesses_w7_range_adjustments[i];
+			total_accesses_w8_range_adjustments += accesses_w8_range_adjustments[i];
+			total_accesses_wmore8_range_adjustments += accesses_wmore8_range_adjustments[i];
+
+			total_exact_matches += num_exact_matches[i];
+			total_mm_matched += num_mm_matched[i];
+			total_exec_time += exec_real_time_seeding[i];
+			total_exec_time_lookup += exec_real_time_lookup[i];
+		}
+		total_mm += total_num_mm[i];
+	}
+	avg_exec_time_seeding = total_exec_time / used_threads;
+	avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+
+	// Display the metrics
+	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
+	fprintf(stderr, "	- Num_threads: %d\n", max_num_threads);
+	fprintf(stderr, "	- Used threads: %d\n\n", used_threads);
+	fprintf(stderr, "	- Number of final accesses to the index: %d\n", index_accesses);
+	fprintf(stderr, "	- Total number of accesses to the index: %d\n\n", total_index_accesses);
+	fprintf(stderr, "	- Total number of accesses without range adjustments: %d\n", total_accesses_w0_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 1 range adjustment: %d\n", total_accesses_w1_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 2 range adjustments: %d\n", total_accesses_w2_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 3 range adjustments: %d\n", total_accesses_w3_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 4 range adjustments: %d\n", total_accesses_w4_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 5 range adjustments: %d\n", total_accesses_w5_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 6 range adjustments: %d\n", total_accesses_w6_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 7 range adjustments: %d\n", total_accesses_w7_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with 8 range adjustments: %d\n", total_accesses_w8_range_adjustments);
+	fprintf(stderr, "	- Total number of accesses with more than 8 range adjustments: %d\n\n", total_accesses_wmore8_range_adjustments);
+	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
+	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
+	fprintf(stderr, "	- Total number of minimizer matches: %d\n\n", total_mm_matched);
+	fprintf(stderr, "	- Average execution time for seeding: %.6f sec\n", avg_exec_time_seeding);
+	fprintf(stderr, "	- Average execution time for seeds lookup: %.6f sec\n", avg_exec_time_lookup);
 
 	if (mm_verbose >= 3) {
 		fprintf(stderr, "[M::%s] Version: %s\n", __func__, MM_VERSION);

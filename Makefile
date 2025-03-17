@@ -91,8 +91,8 @@ endif
 
 #INCLUDES=
 #INCLUDES=	-I./ext/TAL_offline/src/LISA-hash #-I./ext/TAL/src/dynamic-programming 
-INCLUDES=	-I./ext/TAL/src/LISA-hash -I./ext/TAL/src/chaining -I./ext/TAL/ext/safestringlib/include
-OBJS=		kthread.o kalloc.o metrics.o misc.o bseq.o sketch.o sdust.o options.o index.o \
+INCLUDES=	-I./ext/TAL/src/LISA-hash -I./ext/TAL/src/chaining -I./ext/TAL/ext/safestringlib/include 
+OBJS=		metrics.o kthread.o kalloc.o misc.o bseq.o sketch.o sdust.o options.o index.o \
 			lchain.o align.o hit.o seed.o map.o format.o pe.o esterr.o splitidx.o \
 			ksw2_ll_sse.o
 PROG=		minimap2
@@ -134,6 +134,8 @@ endif
 .PHONY:all extra clean depend
 .SUFFIXES:.c .o
 
+metrics.o: ./metrics/metrics.c ./metrics/metrics.h
+		$(CC) -c $(CFLAGS) $(CPPFLAGS) $(INCLUDES) $< -o $@
 .c.o:
 		$(CC) -c $(CFLAGS) $(CPPFLAGS) $(INCLUDES) $< -o $@
 
@@ -217,6 +219,7 @@ depend:
 
 # DO NOT DELETE
 
+metrics.o: ./metrics/metrics.h
 align.o: minimap.h mmpriv.h bseq.h kseq.h ksw2.h kalloc.h
 bseq.o: bseq.h kvec.h kalloc.h kseq.h
 esterr.o: mmpriv.h minimap.h bseq.h kseq.h
@@ -232,10 +235,9 @@ ksw2_extz2_sse.o: ksw2.h kalloc.h
 ksw2_ll_sse.o: ksw2.h kalloc.h
 kthread.o: kthread.h
 lchain.o: mmpriv.h minimap.h bseq.h kseq.h kalloc.h krmq.h
-main.o: bseq.h minimap.h mmpriv.h kseq.h ketopt.h metrics.h
+main.o: bseq.h minimap.h mmpriv.h kseq.h ketopt.h ./metrics/metrics.h
 map.o: kthread.h kvec.h kalloc.h sdust.h mmpriv.h minimap.h bseq.h kseq.h
 map.o: khash.h ksort.h
-metrics.o: metrics.h
 misc.o: mmpriv.h minimap.h bseq.h kseq.h ksort.h
 options.o: mmpriv.h minimap.h bseq.h kseq.h
 pe.o: mmpriv.h minimap.h bseq.h kseq.h kvec.h kalloc.h ksort.h

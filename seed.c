@@ -35,7 +35,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <stdlib.h>
 #include<algorithm>
 #include <x86intrin.h>
-#include "metrics.h"
+#include "./metrics/metrics.h"
 
 #ifdef LISA_HASH
 #include "lisa_hash.h"
@@ -109,6 +109,9 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	int32_t k;
 	// matches structure
 	m = (mm_seed_t*)kmalloc(km, mv->n * sizeof(mm_seed_t));
+#ifndef LISA_HASH
+	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
+#endif
 	// iterate over the minimizers of the query (mv)
 	for (i = k = 0; i < mv->n; ++i) {
 		const uint64_t *cr;
@@ -124,7 +127,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 #else	
 		// look up the minimizer in the reference index (mi)
 		// cr: pointer to the minimizer in the reference index
-		cr = mm_idx_get(mi, p->x>>8, &t);
+		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
 #endif
 		// t: number of minimizers in the reference index (positions)
 		if (t == 0) continue;
