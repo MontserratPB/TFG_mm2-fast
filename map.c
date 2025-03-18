@@ -216,8 +216,8 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 #ifdef MANUAL_PROFILING
 	uint64_t lookup_start = __rdtsc();
 #endif
-	// Execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	double time = realtime();
+	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	double time = __rdtsc();
 
 	int i, n_m;
 	mm_seed_t *m;
@@ -257,8 +257,9 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
 
+	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for the lookup of the seeding
-	double exec_time = realtime() - time;
+	double exec_time = __rdtsc() - time;
 	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
 
 #ifdef MANUAL_PROFILING
@@ -317,8 +318,8 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 		SEEDING: EXACT MATCHES
 		Look up the seeds in the hash table (index)
 	*/
-	// Execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	double time = realtime();
+	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	double time = __rdtsc();
 
 	// Collect minimizers from the query sequences
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
@@ -328,8 +329,9 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	if (opt->flag & MM_F_HEAP_SORT) a = collect_seed_hits_heap(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 	else a = collect_seed_hits(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 
+	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for seeding
-	double exec_time = realtime() - time;
+	double exec_time = __rdtsc() - time;
 	exec_real_time_seeding[thread_index] += exec_time;	// store the time taken for seeding [metrics]
 
 	// Print seeds details
