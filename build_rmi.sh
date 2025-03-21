@@ -40,5 +40,5 @@ cd ./ext/TAL/ext/build-rmi/learned-systems-rmi
 cargo build --release
 
 cd ../../../
-make lisa_hash
+make -j8 lisa_hash
 cd ../..

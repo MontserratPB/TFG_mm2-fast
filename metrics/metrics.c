@@ -24,8 +24,8 @@ int* accesses_wmore8_range_adjustments;
 int* num_exact_matches; 
 int* num_mm_matched; 
 int* total_num_mm; 
-double* exec_real_time_seeding; 
-double* exec_real_time_lookup;
+__uint64_t* exec_real_time_seeding; 
+__uint64_t* exec_real_time_lookup;
 
 void set_num_threads(int num_threads){
     max_num_threads = num_threads;
@@ -45,8 +45,8 @@ void set_num_threads(int num_threads){
     num_exact_matches = (int*)malloc(max_num_threads * sizeof(int));
     num_mm_matched = (int*)malloc(max_num_threads * sizeof(int));
     total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
-    exec_real_time_seeding = (double*)malloc(max_num_threads * sizeof(double));
-    exec_real_time_lookup = (double*)malloc(max_num_threads * sizeof(double));
+    exec_real_time_seeding = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    exec_real_time_lookup = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
 
     for (int i = 0; i < max_num_threads; i++) {
         num_index_accesses[i] = 0;

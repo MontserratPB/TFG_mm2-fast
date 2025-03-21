@@ -58,7 +58,8 @@ mm_reg1_t *mm_gen_regs(void *km, uint32_t hash, int qlen, int n_u, uint64_t *u, 
 	if (n_u == 0) return 0;
 
 	// sort by score
-	z = (mm128_t*)kmalloc(km, n_u * 16);
+	z = (mm128_t*)kmalloc(km, n_u * sizeof(mm128_t));
+	//z = (mm128_t*)kmalloc(km, n_u * 16);
 	for (i = k = 0; i < n_u; ++i) {
 		uint32_t h;
 		h = (uint32_t)hash64((hash64(a[k].x) + hash64(a[k].y)) ^ hash);
@@ -192,7 +193,8 @@ void mm_hit_sort(void *km, int *n_regs, mm_reg1_t *r, float alt_diff_frac)
 	mm_reg1_t *t;
 
 	if (n <= 1) return;
-	aux = (mm128_t*)kmalloc(km, n * 16);
+	aux = (mm128_t*)kmalloc(km, n * sizeof(mm128_t));
+	//aux = (mm128_t*)kmalloc(km, n * 16);
 	t = (mm_reg1_t*)kmalloc(km, n * sizeof(mm_reg1_t));
 	//klocwork fix
 	memset(t, 0, n * sizeof(mm_reg1_t));
@@ -321,7 +323,8 @@ int mm_squeeze_a(void *km, int n_regs, mm_reg1_t *regs, mm128_t *a)
 	for (i = 0; i < n_regs; ++i) {
 		mm_reg1_t *r = &regs[(int32_t)aux[i]];
 		if (r->as != as) {
-			memmove(&a[as], &a[r->as], r->cnt * 16);
+			memmove(&a[as], &a[r->as], r->cnt * sizeof(mm128_t));
+			//memmove(&a[as], &a[r->as], r->cnt * 16);
 			r->as = as;
 		}
 		as += r->cnt;
@@ -405,7 +408,8 @@ static void mm_set_inv_mapq(void *km, int n_regs, mm_reg1_t *regs)
 		if (regs[i].inv) break;
 	if (i == n_regs) return; // no inversion hits
 
-	aux = (mm128_t*)kmalloc(km, n_regs * 16);
+	aux = (mm128_t*)kmalloc(km, n_regs * sizeof(mm128_t));
+	//aux = (mm128_t*)kmalloc(km, n_regs * 16);
 	for (i = n_aux = 0; i < n_regs; ++i)
 		if (regs[i].parent == i || regs[i].parent < 0)
 			aux[n_aux].y = i, aux[n_aux++].x = (uint64_t)regs[i].rid << 32 | regs[i].rs;

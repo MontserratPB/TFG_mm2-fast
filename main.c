@@ -52,6 +52,8 @@ uint64_t minimizer_lookup_time, alignment_time, dp_time, rmq_time, rmq_t1, rmq_t
 
 bool enable_vect_dp_chaining = false;
 
+uint64_t proc_freq; // CPU frequency for profiling data
+
 #ifdef LISA_HASH
 #include "lisa_hash.h"				// Include the lisa_hash.h file
 lisa_hash<uint64_t, uint64_t> *lh;	// Pointer to a lisa_hash object (hash table with key and value of type uint64_t)
@@ -65,14 +67,6 @@ int km_top;
 
 // Memory for alignment end
 
-
-#ifndef __rdtsc
-#ifdef _rdtsc
-#define __rdtsc _rdtsc
-#else
-#define __rdtsc __builtin_ia32_rdtsc
-#endif
-#endif
 #define MM_VERSION "2.24-r1122"
 #ifdef __linux__
 #include <sys/resource.h>
@@ -197,6 +191,11 @@ static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const
 
 int main(int argc, char *argv[])
 {
+	// Set the CPU frequency
+	uint64_t tim = __rdtsc();
+	sleep(1);
+	proc_freq = __rdtsc() - tim;
+
 #ifdef PARALLEL_CHAINING
 	enable_vect_dp_chaining = true;
 #endif
@@ -534,6 +533,9 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 	// In learned index mode, the index is loaded from the prebuilt index file
 	set_num_threads(n_threads);	// Set the number of threads to be used by the program
+	if (remove("minimizers_output.csv") == 0) {
+		fprintf(stderr, "[minimizers_output.csv] File deleted successfully\n");
+	}
 
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
@@ -679,10 +681,10 @@ int main(int argc, char *argv[])
 	int total_mm = 0;
 
 	// Execution time
-	double total_exec_time = 0;
-	double avg_exec_time_seeding = 0;
-	double total_exec_time_lookup = 0;
-	double avg_exec_time_lookup = 0;
+	uint64_t total_exec_time = 0;
+	uint64_t avg_exec_time_seeding = 0;
+	uint64_t total_exec_time_lookup = 0;
+	uint64_t avg_exec_time_lookup = 0;
 
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
@@ -709,8 +711,10 @@ int main(int argc, char *argv[])
 		}
 		total_mm += total_num_mm[i];
 	}
-	avg_exec_time_seeding = total_exec_time / used_threads;
-	avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+	if(used_threads != 0){
+		avg_exec_time_seeding = total_exec_time / used_threads;
+		avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+	}
 
 	// Display the metrics
 	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
@@ -731,8 +735,8 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
 	fprintf(stderr, "	- Total number of minimizer matches: %d\n\n", total_mm_matched);
-	fprintf(stderr, "	- Average execution time for seeding: %.6f sec\n", avg_exec_time_seeding);
-	fprintf(stderr, "	- Average execution time for seeds lookup: %.6f sec\n", avg_exec_time_lookup);
+	fprintf(stderr, "	- Average execution time for seeding: %0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);
+	fprintf(stderr, "	- Average execution time for seeds lookup: %0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
 
 	if (mm_verbose >= 3) {
 		fprintf(stderr, "[M::%s] Version: %s\n", __func__, MM_VERSION);

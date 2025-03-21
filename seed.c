@@ -76,6 +76,11 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 
 // mi: reference index, mv: minimizers of the query
 
+#ifdef COLLECT_METRICS
+	// Total number of minimizers [metrics]----------------------------------------------------------------
+	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
+#endif
+
 #ifdef LISA_HASH
 //-----------------------------------
 	uint64_t** cr_batch = (uint64_t**) malloc((mv->n)*sizeof(uint64_t*));
@@ -84,7 +89,6 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	int64_t* lisa_pos = (int64_t*) malloc((max(32, (int)mv->n))* sizeof(int64_t));
 
 	// iterate over the minimizers of the query (mv)
-	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
 	for (size_t i = 0; i < mv->n; i++) {
 		mm128_t *p = &mv->a[i];
 		minimizers[i] = p->x>>8;
@@ -109,9 +113,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	int32_t k;
 	// matches structure
 	m = (mm_seed_t*)kmalloc(km, mv->n * sizeof(mm_seed_t));
-#ifndef LISA_HASH
-	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
-#endif
+
 	// iterate over the minimizers of the query (mv)
 	for (i = k = 0; i < mv->n; ++i) {
 		const uint64_t *cr;
@@ -129,9 +131,8 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		// cr: pointer to the minimizer in the reference index
 		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
 #endif
-		// t: number of minimizers in the reference index (positions)
-		if (t == 0) continue;
-
+		
+#ifdef COLLECT_METRICS
 		// num_matches [metrics]----------------------------------------------------------------
 		if (t == 1){	
 			num_exact_matches[thread_index]++;
@@ -140,6 +141,9 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 			num_exact_matches[thread_index] += t;
 			num_mm_matched[thread_index]++;
 		}
+#endif
+		// t: number of minimizers in the reference index (positions)
+		if (t == 0) continue;
 
 		// store the minimizer and its details in the matches structure
 		q = &m[k++];

@@ -5,6 +5,13 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
+// minimizers information for metrics
+typedef struct {
+	__uint64_t key;
+    __uint64_t lookup_accesses;
+    __uint64_t range_adjustments;
+} mm_metrics;
+
 // Get the number of threads
 extern int max_num_threads;
 
@@ -28,8 +35,8 @@ extern int* accesses_wmore8_range_adjustments; // Array to store the number of a
 extern int* num_exact_matches; // Array to store the number of exact matches per thread
 extern int* num_mm_matched; // Array to store the number of queries matched per thread
 extern int* total_num_mm; // Array to store the total number of minimizers per thread
-extern double* exec_real_time_seeding; // Array to store the execution time of the seeding per thread
-extern double* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
+extern __uint64_t* exec_real_time_seeding; // Array to store the execution time of the seeding per thread
+extern __uint64_t* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
 
 void set_num_threads(int num_threads);
 

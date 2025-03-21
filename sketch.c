@@ -78,17 +78,29 @@ void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, i
 {
 	uint64_t shift1 = 2 * (k - 1), mask = (1ULL<<2*k) - 1, kmer[2] = {0,0};
 	int i, j, l, buf_pos, min_pos, kmer_span = 0;
-	mm128_t buf[256], min = { UINT64_MAX, UINT64_MAX };
+	//mm128_t buf[256], min = { UINT64_MAX, UINT64_MAX };
+	mm128_t buf[256];
+	buf[0].x = UINT64_MAX;
+	buf[0].y = UINT64_MAX;
+	buf[0].seq[0] = '\0';
+	mm128_t min;
+	min.x = UINT64_MAX;
+	min.y = UINT64_MAX;
+	min.seq[0] = '\0';
 	tiny_queue_t tq;
 
 	assert(len > 0 && (w > 0 && w < 256) && (k > 0 && k <= 28)); // 56 bits for k-mer; could use long k-mers, but 28 enough in practice
-	memset(buf, 0xff, w * 16);
+	//memset(buf, 0xff, w * 16);
+	memset(buf, 0xff, w * sizeof(mm128_t));
 	memset(&tq, 0, sizeof(tiny_queue_t));
 	kv_resize(mm128_t, km, *p, p->n + len/w);
 
 	for (i = l = buf_pos = min_pos = 0; i < len; ++i) {
 		int c = seq_nt4_table[(uint8_t)str[i]];
-		mm128_t info = { UINT64_MAX, UINT64_MAX };
+		mm128_t info;
+		info.x = UINT64_MAX;
+		info.y = UINT64_MAX;
+		info.seq[0] = '\0';
 		if (c < 4) { // not an ambiguous base
 			int z;
 			if (is_hpc) {
@@ -111,6 +123,12 @@ void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, i
 			if (l >= k && kmer_span < 256) {
 				info.x = hash64(kmer[z], mask) << 8 | kmer_span;
 				info.y = (uint64_t)rid<<32 | (uint32_t)i<<1 | z;
+
+#ifdef COLLECT_METRICS
+				// Metrics: store the sequence of the minimizer
+				strncpy(info.seq, &str[i - k + 1], k);	// initial position of the kmer: i - k + 1 
+				info.seq[k] = '\0';
+#endif
 			}
 		} else l = 0, tq.count = tq.front = 0, kmer_span = 0;
 		buf[buf_pos] = info; // need to do this here as appropriate buf_pos and buf[buf_pos] are needed below
