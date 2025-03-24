@@ -74,11 +74,27 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 //	uint64_t lookup_start = __rdtsc();
 //#endif
 
-// mi: reference index, mv: minimizers of the query
+	// mi: reference index, mv: minimizers of the query
 
-#ifdef COLLECT_METRICS
+	// [metrics] - minimizers information
+	mm_metrics *mm_info = (mm_metrics*)malloc(mv->n * sizeof(mm_metrics));
+
+#ifdef COLLECT_METRICS && LISA_HASH
 	// Total number of minimizers [metrics]----------------------------------------------------------------
 	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
+
+	char seq[40];
+	int64_t found, num_matches;
+	
+	// Open the file to write the information of the minimizers
+    FILE *mm_file = fopen("minimizers_output.csv", "a");
+    if (mm_file == NULL) {
+        fprintf(stderr, "Error: The file could not be opened for writing.\n");
+        return NULL;
+    }
+
+	// Headers of the file
+	fprintf(mm_file, "%d distinct minimizers\nSequence,Key,Accesses,Matches,Range adjustments,Found\n", mv->n);
 #endif
 
 #ifdef LISA_HASH
@@ -92,6 +108,8 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	for (size_t i = 0; i < mv->n; i++) {
 		mm128_t *p = &mv->a[i];
 		minimizers[i] = p->x>>8;
+		mm_info[i].key = minimizers[i];
+		if (minimizers[i] == 0) fprintf(stderr, "Key is 0\n");
 	}
 	
 	// minimizers: array of mm keys, mv->n: number of minimizers, 
@@ -102,7 +120,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// ----------------------------------------------------------------------
 	// What I have to measure: seeding matches !!!!
 	// ----------------------------------------------------------------------
-	lh->mm_idx_get_batched(minimizers, mv->n, lisa_pos, cr_batch, t_batch, thread_index); 
+	lh->mm_idx_get_batched(minimizers, mv->n, lisa_pos, cr_batch, t_batch, thread_index, mm_info); 
 //-----------------------------------
 
 #endif
@@ -132,15 +150,25 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
 #endif
 		
-#ifdef COLLECT_METRICS
-		// num_matches [metrics]----------------------------------------------------------------
-		if (t == 1){	
-			num_exact_matches[thread_index]++;
-			num_mm_matched[thread_index]++;
+#ifdef COLLECT_METRICS && LISA_HASH
+		// Information for the seed's file
+		if (t == 0){
+			found = 0;
+			num_matches = 0;
 		}else{
-			num_exact_matches[thread_index] += t;
+			found = 1;	// if the minimizer is found in the reference index
+			num_matches = t;	// the number of matches of the minimizer
 			num_mm_matched[thread_index]++;
 		}
+		num_exact_matches[thread_index] += t;
+
+		// Sequence of the minimizer
+		for(int j = 0; j < strlen(p->seq); j++){
+			seq[j] = p->seq[j];
+		}
+
+		// Write the information of the seed in the file
+		fprintf(mm_file, "%.*s,%llu,%llu,%d,%llu,%d\n", mi->k, seq, mm_info[i].key, mm_info[i].lookup_accesses, num_matches, mm_info[i].range_adjustments, found);
 #endif
 		// t: number of minimizers in the reference index (positions)
 		if (t == 0) continue;
@@ -158,6 +186,12 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	free(minimizers);
 	free(lisa_pos);
 #endif
+
+
+#ifdef COLLECT_METRICS && LISA_HASH
+	fclose(mm_file);
+#endif
+
 	*n_m_ = k;
 //#ifdef MANUAL_PROFILING
 //	minimizer_lookup_time += __rdtsc() - lookup_start;
