@@ -202,22 +202,37 @@ int main(int argc, char *argv[])
 
 
 #if (__AVX512BW__)
-	fprintf(stderr, "Executing in AVX512 mode!!\n");
+	fprintf(stderr, "Available AVX512 mode!!\n");	
 
 #elif (__AVX2__)
-	fprintf(stderr, "Executing in AVX2 mode!!\n");
+	fprintf(stderr, "Available AVX2 mode!!\n");
 
 #elif (__AVX__)
-	fprintf(stderr, "Executing in AVX mode!!\n");
+	fprintf(stderr, "Available AVX mode!!\n");
 
 #elif (__SSE4_2__)
-	fprintf(stderr, "Executing in SSE4.2 mode!!\n");
+	fprintf(stderr, "Available SSE4.2 mode!!\n");
 
 #elif (__SSE4_1__)
-	fprintf(stderr, "Executing in SSE4.1 mode!!\n");
+	fprintf(stderr, "Available SSE4.1 mode!!\n");
 
 #endif
-		fprintf(stderr, "-----------------------------\n");
+#ifdef VECTORIZE
+	fprintf(stderr, "Executing in VECTORIZE mode!!\n");
+#else
+	fprintf(stderr, "Executing in NOT vectorize mode!!\n");
+#endif		
+#ifdef ENABLE_PREFETCH
+	fprintf(stderr, "Executing with PREFETCHING!!\n");
+#else
+	fprintf(stderr, "Executing WITHOUT prefetching!!\n");
+#endif
+#ifdef UINT64
+	fprintf(stderr, "Executing with key_type UINT64!!\n");
+#else
+	fprintf(stderr, "Executing with key_type F64!!\n");
+#endif
+	fprintf(stderr, "-----------------------------\n");
 
 	// String containing all the short-form options that minimap2 accepts (if an option requires an argument, a colon is added after the option)
 	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:O:E:m:N:Qu:R:hF:LC:yYPo:e:U:";

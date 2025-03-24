@@ -79,7 +79,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// [metrics] - minimizers information
 	mm_metrics *mm_info = (mm_metrics*)malloc(mv->n * sizeof(mm_metrics));
 
-#ifdef COLLECT_METRICS && LISA_HASH
+#ifdef COLLECT_MMINFO && LISA_HASH
 	// Total number of minimizers [metrics]----------------------------------------------------------------
 	total_num_mm[thread_index] += mv->n;	// total number of minimizers [metrics]
 
@@ -104,12 +104,18 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	uint64_t* minimizers = (uint64_t*) malloc((mv->n)*sizeof(uint64_t));
 	int64_t* lisa_pos = (int64_t*) malloc((max(32, (int)mv->n))* sizeof(int64_t));
 
+#ifdef F64
+	double key[mv->n];
+#endif
+#ifdef UINT64
+	uint64_t key[mv->n];
+#endif
+
 	// iterate over the minimizers of the query (mv)
 	for (size_t i = 0; i < mv->n; i++) {
 		mm128_t *p = &mv->a[i];
 		minimizers[i] = p->x>>8;
-		mm_info[i].key = minimizers[i];
-		if (minimizers[i] == 0) fprintf(stderr, "Key is 0\n");
+		key[i] = minimizers[i];
 	}
 	
 	// minimizers: array of mm keys, mv->n: number of minimizers, 
@@ -150,7 +156,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
 #endif
 		
-#ifdef COLLECT_METRICS && LISA_HASH
+#ifdef COLLECT_MMINFO && LISA_HASH
 		// Information for the seed's file
 		if (t == 0){
 			found = 0;
@@ -168,7 +174,13 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		}
 
 		// Write the information of the seed in the file
-		fprintf(mm_file, "%.*s,%llu,%llu,%d,%llu,%d\n", mi->k, seq, mm_info[i].key, mm_info[i].lookup_accesses, num_matches, mm_info[i].range_adjustments, found);
+
+#ifdef F64
+		fprintf(mm_file, "%.*s,%0.2f,%llu,%d,%llu,%d\n", mi->k, seq, key[i], mm_info[i].lookup_accesses, num_matches, mm_info[i].range_adjustments, found);
+#endif
+#ifdef UINT64
+		fprintf(mm_file, "%.*s,%llu,%llu,%d,%llu,%d\n", mi->k, seq, key[i], mm_info[i].lookup_accesses, num_matches, mm_info[i].range_adjustments, found);
+#endif
 #endif
 		// t: number of minimizers in the reference index (positions)
 		if (t == 0) continue;
@@ -188,7 +200,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 #endif
 
 
-#ifdef COLLECT_METRICS && LISA_HASH
+#ifdef COLLECT_MMINFO && LISA_HASH
 	fclose(mm_file);
 #endif
 

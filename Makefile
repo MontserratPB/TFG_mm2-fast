@@ -1,10 +1,25 @@
 # Custom macros
-PRINT_COLLECT_METRICS=-DCOLLECT_METRICS
-
+ifeq ($(metrics), 1)
+	PRINT_COLLECT_METRICS=-DCOLLECT_METRICS
+endif
+ifeq ($(mm_info), 1)
+	PRINT_COLLECT_MMINFO=-DCOLLECT_MMINFO
+endif
+ifeq ($(vect), 1)	
+	EN_VECTORIZE=-DVECTORIZE
+endif
+ifeq ($(pref), 1)	
+	EN_PREFETCH=-DENABLE_PREFETCH
+endif
+ifeq ($(key_type),f64)
+	KEY_TYPE=-DF64
+else ifeq ($(key_type),uint64)
+	KEY_TYPE=-DUINT64
+endif
 
 
 CFLAGS=		-g -Wall -O2 -Wc++-compat #-Wextra
-CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS) #-march=native #-DALIGN_AVX -DPARALLEL_CHAINING #-DMANUAL_PROFILING
+CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS) $(PRINT_COLLECT_MMINFO) #-march=native #-DALIGN_AVX -DPARALLEL_CHAINING #-DMANUAL_PROFILING
 COMP_FLAG = -march=native
 CHAIN_FLAG = -DPARALLEL_CHAINING
 ifneq ($(portable),)
@@ -74,7 +89,8 @@ ifeq ($(lhash_index), 1)
 	CPPFLAGS+=	-DLISA_INDEX 
 endif
 ifeq ($(lhash), 1)	
-	OPT_FLAGS+=	-DLISA_HASH -DUINT64 -DVECTORIZE 
+# OPT_FLAGS+=	-DLISA_HASH -DUINT64 -DVECTORIZE 
+	OPT_FLAGS+=	-DLISA_HASH $(KEY_TYPE) $(EN_VECTORIZE) $(EN_PREFETCH)
 endif
 ifeq ($(manual_profile), 1)
 	CPPFLAGS+= -DMANUAL_PROFILING 

@@ -124,7 +124,7 @@ void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, i
 				info.x = hash64(kmer[z], mask) << 8 | kmer_span;
 				info.y = (uint64_t)rid<<32 | (uint32_t)i<<1 | z;
 
-#ifdef COLLECT_METRICS
+#ifdef COLLECT_MMINFO
 				// Metrics: store the sequence of the minimizer
 				strncpy(info.seq, &str[i - k + 1], k);	// initial position of the kmer: i - k + 1 
 				info.seq[k] = '\0';

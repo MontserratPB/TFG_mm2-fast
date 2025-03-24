@@ -29,7 +29,8 @@
 #	Vasimuddin Md <vasimuddin.md@intel.com>; Sanchit Misra <sanchit.misra@intel.com>; 
 #	Chirag Jain <chirag@iisc.ac.in>; Heng Li <hli@jimmy.harvard.edu>
 #
-make clean && make -j8 lhash_index=1
+
+make clean && make -j8 lhash_index=1 vect="$vect" pref="$pref" key_type="$key_type" metrics="$metrics" mm_info="$mm_info"
 #installation steps for rust
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 . "$HOME/.cargo/env"
@@ -38,7 +39,9 @@ export PATH=$HOME/.cargo/bin:$PATH
 #install cargo dependancies
 cd ./ext/TAL/ext/build-rmi/learned-systems-rmi
 cargo build --release
+echo AAAAAAAAAAA $key_type
+echo "make -j8 lisa_hash vect="$vect" pref="$pref" key_type="$key_type" metrics="$metrics" mm_info="$mm_info""
 
 cd ../../../
-make -j8 lisa_hash
+make -j8 lisa_hash vect="$vect" pref="$pref" key_type="$key_type" metrics="$metrics" mm_info="$mm_info"
 cd ../..
