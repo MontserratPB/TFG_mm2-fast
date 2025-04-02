@@ -117,7 +117,8 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		minimizers[i] = p->x>>8;
 		key[i] = minimizers[i];
 	}
-	
+
+#ifdef ENABLE_PREFETCH_IDX
 	// minimizers: array of mm keys, mv->n: number of minimizers, 
 	// lisa_pos: array to store the positions of mm, 
 	// cr_batch: array to store the pointers to the mm in the reference index
@@ -127,6 +128,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// What I have to measure: seeding matches !!!!
 	// ----------------------------------------------------------------------
 	lh->mm_idx_get_batched(minimizers, mv->n, lisa_pos, cr_batch, t_batch, thread_index, mm_info); 
+#endif
 //-----------------------------------
 
 #endif
@@ -147,9 +149,13 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		int t;
 		// ACCES THE REFERENCE INDEX
 #ifdef LISA_HASH
+#ifdef ENABLE_PREFETCH_IDX
 		// uses the batched lookup results
 		t = t_batch[i];		
 		cr = cr_batch[i];
+#else
+		cr = lh->get_hash_value(p->x>>8, &t, thread_index, &mm_info[i]);
+#endif
 #else	
 		// look up the minimizer in the reference index (mi)
 		// cr: pointer to the minimizer in the reference index

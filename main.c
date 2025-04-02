@@ -227,6 +227,11 @@ int main(int argc, char *argv[])
 #else
 	fprintf(stderr, "Executing WITHOUT prefetching!!\n");
 #endif
+#ifdef ENABLE_PREFETCH_IDX
+	fprintf(stderr, "Executing with PREFETCHING_IDX!!\n");
+#else
+	fprintf(stderr, "Executing WITHOUT prefetching_idx!!\n");
+#endif
 #ifdef UINT64
 	fprintf(stderr, "Executing with key_type UINT64!!\n");
 #else

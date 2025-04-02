@@ -11,6 +11,9 @@ endif
 ifeq ($(pref), 1)	
 	EN_PREFETCH=-DENABLE_PREFETCH
 endif
+ifeq ($(pref_idx), 1)	
+	EN_PREFETCH_IDX=-DENABLE_PREFETCH_IDX
+endif
 ifeq ($(key_type),f64)
 	KEY_TYPE=-DF64
 else ifeq ($(key_type),uint64)
@@ -90,7 +93,7 @@ ifeq ($(lhash_index), 1)
 endif
 ifeq ($(lhash), 1)	
 # OPT_FLAGS+=	-DLISA_HASH -DUINT64 -DVECTORIZE 
-	OPT_FLAGS+=	-DLISA_HASH $(KEY_TYPE) $(EN_VECTORIZE) $(EN_PREFETCH)
+	OPT_FLAGS+=	-DLISA_HASH $(KEY_TYPE) $(EN_VECTORIZE) $(EN_PREFETCH) $(EN_PREFETCH_IDX)
 endif
 ifeq ($(manual_profile), 1)
 	CPPFLAGS+= -DMANUAL_PROFILING 
