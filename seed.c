@@ -89,7 +89,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// Open the file to write the information of the minimizers
     FILE *mm_file = fopen("minimizers_output.csv", "a");
     if (mm_file == NULL) {
-        fprintf(stderr, "Error: The file could not be opened for writing.\n");
+        fprintf(stderr, "Error: The minimizers file could not be opened for writing.\n");
         return NULL;
     }
 

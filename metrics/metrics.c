@@ -27,8 +27,27 @@ int* total_num_mm;
 __uint64_t* exec_real_time_seeding; 
 __uint64_t* exec_real_time_lookup;
 
-void set_num_threads(int num_threads){
+// Perf metrics
+int num_counters; // The number of counters in the group
+int group_counters = -1; // The group of counters that we want to analyze
+__uint64_t* cycles;
+__uint64_t* instructions;
+__uint64_t* all_loads;
+__uint64_t* all_stores;
+__uint64_t* llc_references;
+__uint64_t* llc_misses;
+__uint64_t* cache_references;
+__uint64_t* cache_misses;
+__uint64_t* branch_instructions;
+__uint64_t* branch_misses;
+__uint64_t* retired_branch_instructions;
+__uint64_t* mispredicted_branch_instructions;
+__uint64_t* stlb_miss_loads;
+__uint64_t* stlb_miss_stores;
+
+void set_metrics_values(int num_threads, int n_counters){
     max_num_threads = num_threads;
+    num_counters = n_counters;
     accessed = (bool*)malloc(max_num_threads * sizeof(bool));
     num_index_accesses = (int*)malloc(max_num_threads * sizeof(int));
     num_total_index_accesses = (int*)malloc(max_num_threads * sizeof(int));
@@ -47,7 +66,22 @@ void set_num_threads(int num_threads){
     total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
     exec_real_time_seeding = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
     exec_real_time_lookup = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    cycles = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    all_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    all_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    llc_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    llc_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    cache_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    cache_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    branch_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    retired_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    mispredicted_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    stlb_miss_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    stlb_miss_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
 
+    // Initialize all arrays to zero
     for (int i = 0; i < max_num_threads; i++) {
         num_index_accesses[i] = 0;
         num_total_index_accesses[i] = 0;
@@ -67,5 +101,19 @@ void set_num_threads(int num_threads){
         exec_real_time_seeding[i] = 0;
         exec_real_time_lookup[i] = 0;
         accessed[i] = false;
+        cycles[i] = 0;
+        instructions[i] = 0;
+        all_loads[i] = 0;
+        all_stores[i] = 0;
+        llc_references[i] = 0;
+        llc_misses[i] = 0;
+        cache_references[i] = 0;
+        cache_misses[i] = 0;
+        branch_instructions[i] = 0;
+        branch_misses[i] = 0;
+        retired_branch_instructions[i] = 0;
+        mispredicted_branch_instructions[i] = 0;
+        stlb_miss_loads[i] = 0;
+        stlb_miss_stores[i] = 0;
     }
 }

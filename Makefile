@@ -16,7 +16,7 @@ ifeq ($(pref_idx), 1)
 endif
 ifeq ($(key_type),f64)
 	KEY_TYPE=-DF64
-else ifeq ($(key_type),uint64)
+else
 	KEY_TYPE=-DUINT64
 endif
 
@@ -118,7 +118,7 @@ endif
 INCLUDES=	-I./ext/TAL/src/LISA-hash -I./ext/TAL/src/chaining -I./ext/TAL/ext/safestringlib/include 
 OBJS=		metrics.o kthread.o kalloc.o misc.o bseq.o sketch.o sdust.o options.o index.o \
 			lchain.o align.o hit.o seed.o map.o format.o pe.o esterr.o splitidx.o \
-			ksw2_ll_sse.o
+			ksw2_ll_sse.o easyperf.o
 PROG=		minimap2
 PROG_EXTRA=	sdust minimap2-lite
 LIBS=		-lm -lz -lpthread -Lext/TAL/ext/safestringlib -lsafestring $(STATIC_GCC)
@@ -247,6 +247,7 @@ metrics.o: ./metrics/metrics.h
 align.o: minimap.h mmpriv.h bseq.h kseq.h ksw2.h kalloc.h
 bseq.o: bseq.h kvec.h kalloc.h kseq.h
 esterr.o: mmpriv.h minimap.h bseq.h kseq.h
+easyperf.o: easyperf.h
 example.o: minimap.h kseq.h
 format.o: kalloc.h mmpriv.h minimap.h bseq.h kseq.h
 hit.o: mmpriv.h minimap.h bseq.h kseq.h kalloc.h khash.h
@@ -259,9 +260,9 @@ ksw2_extz2_sse.o: ksw2.h kalloc.h
 ksw2_ll_sse.o: ksw2.h kalloc.h
 kthread.o: kthread.h
 lchain.o: mmpriv.h minimap.h bseq.h kseq.h kalloc.h krmq.h
-main.o: bseq.h minimap.h mmpriv.h kseq.h ketopt.h ./metrics/metrics.h
+main.o: bseq.h minimap.h mmpriv.h kseq.h ketopt.h ./metrics/metrics.h easyperf.h
 map.o: kthread.h kvec.h kalloc.h sdust.h mmpriv.h minimap.h bseq.h kseq.h
-map.o: khash.h ksort.h
+map.o: khash.h ksort.h easyperf.h
 misc.o: mmpriv.h minimap.h bseq.h kseq.h ksort.h
 options.o: mmpriv.h minimap.h bseq.h kseq.h
 pe.o: mmpriv.h minimap.h bseq.h kseq.h kvec.h kalloc.h ksort.h

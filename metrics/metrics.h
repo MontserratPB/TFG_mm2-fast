@@ -38,6 +38,25 @@ extern int* total_num_mm; // Array to store the total number of minimizers per t
 extern __uint64_t* exec_real_time_seeding; // Array to store the execution time of the seeding per thread
 extern __uint64_t* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
 
-void set_num_threads(int num_threads);
+// Perf metrics
+extern int num_counters;
+extern int group_counters;
+
+extern __uint64_t* cycles;
+extern __uint64_t* instructions;
+extern __uint64_t* all_loads;
+extern __uint64_t* all_stores;
+extern __uint64_t* llc_references;
+extern __uint64_t* llc_misses;
+extern __uint64_t* cache_references;
+extern __uint64_t* cache_misses;
+extern __uint64_t* branch_instructions;
+extern __uint64_t* branch_misses;
+extern __uint64_t* retired_branch_instructions;
+extern __uint64_t* mispredicted_branch_instructions;
+extern __uint64_t* stlb_miss_loads;
+extern __uint64_t* stlb_miss_stores;
+
+void set_metrics_values(int num_threads, int n_counters);
 
 #endif // METRICS_H
