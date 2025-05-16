@@ -11,18 +11,21 @@ endif
 ifeq ($(pref), 1)	
 	EN_PREFETCH=-DENABLE_PREFETCH
 endif
-ifeq ($(pref_idx), 1)	
-	EN_PREFETCH_IDX=-DENABLE_PREFETCH_IDX
+ifeq ($(batch), 1)	
+	EN_BATCHING=-DENABLE_BATCHING
 endif
 ifeq ($(key_type),f64)
 	KEY_TYPE=-DF64
 else
 	KEY_TYPE=-DUINT64
 endif
+ifeq ($(topdown), 1)
+	PRINT_TOPDOWN=-DTOPDOWN
+endif
 
 
 CFLAGS=		-g -Wall -O2 -Wc++-compat #-Wextra
-CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS) $(PRINT_COLLECT_MMINFO) #-march=native #-DALIGN_AVX -DPARALLEL_CHAINING #-DMANUAL_PROFILING
+CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS) $(PRINT_COLLECT_MMINFO) $(PRINT_TOPDOWN) #-march=native #-DALIGN_AVX -DPARALLEL_CHAINING #-DMANUAL_PROFILING
 COMP_FLAG = -march=native
 CHAIN_FLAG = -DPARALLEL_CHAINING
 ifneq ($(portable),)
@@ -93,7 +96,7 @@ ifeq ($(lhash_index), 1)
 endif
 ifeq ($(lhash), 1)	
 # OPT_FLAGS+=	-DLISA_HASH -DUINT64 -DVECTORIZE 
-	OPT_FLAGS+=	-DLISA_HASH $(KEY_TYPE) $(EN_VECTORIZE) $(EN_PREFETCH) $(EN_PREFETCH_IDX)
+	OPT_FLAGS+=	-DLISA_HASH $(KEY_TYPE) $(EN_VECTORIZE) $(EN_PREFETCH) $(EN_BATCHING)
 endif
 ifeq ($(manual_profile), 1)
 	CPPFLAGS+= -DMANUAL_PROFILING 
@@ -118,7 +121,7 @@ endif
 INCLUDES=	-I./ext/TAL/src/LISA-hash -I./ext/TAL/src/chaining -I./ext/TAL/ext/safestringlib/include 
 OBJS=		metrics.o kthread.o kalloc.o misc.o bseq.o sketch.o sdust.o options.o index.o \
 			lchain.o align.o hit.o seed.o map.o format.o pe.o esterr.o splitidx.o \
-			ksw2_ll_sse.o easyperf.o
+			ksw2_ll_sse.o easyperf.o perf_profiler.o
 PROG=		minimap2
 PROG_EXTRA=	sdust minimap2-lite
 LIBS=		-lm -lz -lpthread -Lext/TAL/ext/safestringlib -lsafestring $(STATIC_GCC)
@@ -153,6 +156,11 @@ endif
 ifneq ($(tsan),)
 	CFLAGS+=-fsanitize=thread
 	LIBS+=-fsanitize=thread
+endif
+
+ifeq ($(gprof), 1)
+	CFLAGS+=-pg
+	LIBS+=-pg
 endif
 
 .PHONY:all extra clean depend
@@ -261,11 +269,12 @@ ksw2_ll_sse.o: ksw2.h kalloc.h
 kthread.o: kthread.h
 lchain.o: mmpriv.h minimap.h bseq.h kseq.h kalloc.h krmq.h
 main.o: bseq.h minimap.h mmpriv.h kseq.h ketopt.h ./metrics/metrics.h easyperf.h
-map.o: kthread.h kvec.h kalloc.h sdust.h mmpriv.h minimap.h bseq.h kseq.h
+map.o: kthread.h kvec.h kalloc.h sdust.h mmpriv.h minimap.h bseq.h kseq.h perf_profiler.h
 map.o: khash.h ksort.h easyperf.h
 misc.o: mmpriv.h minimap.h bseq.h kseq.h ksort.h
 options.o: mmpriv.h minimap.h bseq.h kseq.h
 pe.o: mmpriv.h minimap.h bseq.h kseq.h kvec.h kalloc.h ksort.h
+perf_profiler.o: perf_profiler.h
 sdust.o: kalloc.h kdq.h kvec.h sdust.h
 seed.o: mmpriv.h minimap.h bseq.h kseq.h kalloc.h ksort.h
 sketch.o: kvec.h kalloc.h mmpriv.h minimap.h bseq.h kseq.h

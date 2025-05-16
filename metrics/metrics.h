@@ -57,6 +57,28 @@ extern __uint64_t* mispredicted_branch_instructions;
 extern __uint64_t* stlb_miss_loads;
 extern __uint64_t* stlb_miss_stores;
 
+// Topdown metrics
+typedef struct {
+    __uint64_t cycles;
+    __uint64_t instructions;
+    __uint64_t cache_misses;
+    __uint64_t slots;
+    __uint64_t uops_retired;
+    __uint64_t backend_slots;
+    __uint64_t bad_spec_slots;
+    __uint64_t memory_slots;
+} TopdownCounters;
+extern TopdownCounters* td_counters;
+
+typedef struct {
+    double backend_bound;
+    double bad_spec;
+    double retiring;
+    double memory_bound;
+    double frontend_bound;
+    double core_bound;
+} TopdownMetrics;
+
 void set_metrics_values(int num_threads, int n_counters);
 
 #endif // METRICS_H

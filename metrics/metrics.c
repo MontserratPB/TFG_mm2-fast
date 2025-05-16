@@ -45,6 +45,9 @@ __uint64_t* mispredicted_branch_instructions;
 __uint64_t* stlb_miss_loads;
 __uint64_t* stlb_miss_stores;
 
+// Topdown metrics
+TopdownCounters* td_counters;
+
 void set_metrics_values(int num_threads, int n_counters){
     max_num_threads = num_threads;
     num_counters = n_counters;
@@ -81,6 +84,9 @@ void set_metrics_values(int num_threads, int n_counters){
     stlb_miss_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
     stlb_miss_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
 
+    // Initialize the topdown metrics arrays
+    td_counters = (TopdownCounters*)malloc(max_num_threads * sizeof(TopdownCounters));
+
     // Initialize all arrays to zero
     for (int i = 0; i < max_num_threads; i++) {
         num_index_accesses[i] = 0;
@@ -115,5 +121,14 @@ void set_metrics_values(int num_threads, int n_counters){
         mispredicted_branch_instructions[i] = 0;
         stlb_miss_loads[i] = 0;
         stlb_miss_stores[i] = 0;
+
+        td_counters[i].cycles = 0;
+        td_counters[i].instructions = 0;
+        td_counters[i].cache_misses = 0;
+        td_counters[i].slots = 0;
+        td_counters[i].uops_retired = 0;
+        td_counters[i].backend_slots = 0;
+        td_counters[i].bad_spec_slots = 0;
+        td_counters[i].memory_slots = 0;
     }
 }

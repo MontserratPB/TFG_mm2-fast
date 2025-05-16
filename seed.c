@@ -36,6 +36,8 @@ Modified Copyright (C) 2021 Intel Corporation
 #include<algorithm>
 #include <x86intrin.h>
 #include "./metrics/metrics.h"
+#include "easyperf.h"
+#include "perf_profiler.h"
 
 #ifdef LISA_HASH
 #include "lisa_hash.h"
@@ -118,7 +120,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		key[i] = minimizers[i];
 	}
 
-#ifdef ENABLE_PREFETCH_IDX
+#ifdef ENABLE_BATCHING
 	// minimizers: array of mm keys, mv->n: number of minimizers, 
 	// lisa_pos: array to store the positions of mm, 
 	// cr_batch: array to store the pointers to the mm in the reference index
@@ -149,7 +151,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		int t;
 		// ACCES THE REFERENCE INDEX
 #ifdef LISA_HASH
-#ifdef ENABLE_PREFETCH_IDX
+#ifdef ENABLE_BATCHING
 		// uses the batched lookup results
 		t = t_batch[i];		
 		cr = cr_batch[i];
@@ -269,7 +271,77 @@ mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int ma
 	mm_seed_t *m;
 	*n_mini_pos = 0;
 	*mini_pos = (uint64_t*)kmalloc(km, mv->n * sizeof(uint64_t));
+
+
+#ifdef COLLECT_METRICS
+	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	uint64_t time = __rdtsc();
+
+	uint64_t start[num_counters], end[num_counters];
+	if (group_counters != -1){
+		perf_read_all(start);
+	}
+#endif
+#ifdef TOPDOWN
+	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	PerfCounters counters = start_profiling();
+#endif
+
+
 	m = mm_seed_collect_all(km, mi, mv, &n_m0, thread_index);
+
+
+#ifdef COLLECT_METRICS
+	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	if (group_counters != -1){
+		perf_read_all(end);
+		switch (group_counters)
+		{
+		case 0:
+			cycles[thread_index] += end[0] - start[0];
+			instructions[thread_index] += end[1] - start[1];
+			all_loads[thread_index] += end[2] - start[2];
+			all_stores[thread_index] += end[3] - start[3];	
+			break;
+		case 1:
+			llc_references[thread_index] += end[0] - start[0];
+			llc_misses[thread_index] += end[1] - start[1];
+			cache_references[thread_index] += end[2] - start[2];
+			cache_misses[thread_index] += end[3] - start[3];
+			break;
+		case 2:
+			branch_instructions[thread_index] += end[0] - start[0];
+			branch_misses[thread_index] += end[1] - start[1];
+			retired_branch_instructions[thread_index] += end[2] - start[2];
+			mispredicted_branch_instructions[thread_index] += end[3] - start[3];
+			break;
+		case 3:
+			stlb_miss_loads[thread_index] += end[0] - start[0];
+			stlb_miss_stores[thread_index] += end[1] - start[1];
+			break;
+		default:
+			break;
+		}
+	}
+	// Obtain the time taken for the lookup of the seeding
+	uint64_t exec_time = __rdtsc() - time;
+	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
+#endif
+#ifdef TOPDOWN
+	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	uint64_t results[8] = {0};
+	stop_profiling("collect_seed_hits", counters, results);
+	//fprintf(stderr, "mem_slots: %llu\n", results[7]);
+	td_counters[thread_index].cycles += results[0];
+	td_counters[thread_index].instructions += results[1];
+	td_counters[thread_index].cache_misses += results[2];
+	td_counters[thread_index].slots += results[3];
+	td_counters[thread_index].uops_retired += results[4];
+	td_counters[thread_index].backend_slots += results[5];
+	td_counters[thread_index].bad_spec_slots += results[6];
+	td_counters[thread_index].memory_slots += results[7];
+#endif
+
 	// filter out minimizers matches
 	if (dist > 0 && max_max_occ > max_occ) {
 		mm_seed_select(n_m0, m, qlen, max_occ, max_max_occ, dist);

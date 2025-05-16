@@ -229,15 +229,15 @@ int main(int argc, char *argv[])
 #else
 	fprintf(stderr, "Executing WITHOUT prefetching!!\n");
 #endif
-#ifdef ENABLE_PREFETCH_IDX
-	fprintf(stderr, "Executing with PREFETCHING_IDX!!\n");
+#ifdef ENABLE_BATCHING
+	fprintf(stderr, "Executing with BATCHING!!\n");
 #else
-	fprintf(stderr, "Executing WITHOUT prefetching_idx!!\n");
+	fprintf(stderr, "Executing WITHOUT batching!!\n");
 #endif
-#ifdef UINT64
-	fprintf(stderr, "Executing with key_type UINT64!!\n");
-#else
+#ifdef F64
 	fprintf(stderr, "Executing with key_type F64!!\n");
+#else
+	fprintf(stderr, "Executing with key_type UINT64!!\n");
 #endif
 	fprintf(stderr, "-----------------------------\n");
 
@@ -587,6 +587,7 @@ int main(int argc, char *argv[])
 		break;
 	}
 
+	uint64_t ini_time = __rdtsc();
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
@@ -704,7 +705,7 @@ int main(int argc, char *argv[])
 		perror("[ERROR] failed to write the results");
 		exit(EXIT_FAILURE);
 	}
-
+	uint64_t total_exec_time_mm2f = __rdtsc() - ini_time;	// Calculate the total execution time of the mm2-fast application
 	// ---------------------------------------------------------------------------------------------------
 	// ---------------------------------------------- METRICS --------------------------------------------
 	// ---------------------------------------------------------------------------------------------------
@@ -772,6 +773,25 @@ int main(int argc, char *argv[])
 	uint64_t num_stlb_miss_loads = 0;
 	uint64_t num_stlb_miss_stores = 0;
 
+	// Topdown
+	TopdownCounters td_counters_acc;	// acc: accumulated
+	td_counters_acc.cycles = 0;
+	td_counters_acc.instructions = 0;
+	td_counters_acc.cache_misses = 0;
+	td_counters_acc.slots = 0;
+	td_counters_acc.uops_retired = 0;
+	td_counters_acc.backend_slots = 0;
+	td_counters_acc.bad_spec_slots = 0;
+	td_counters_acc.memory_slots = 0;
+	// Topdown metrics
+	TopdownMetrics td_metrics;
+	td_metrics.backend_bound = 0;
+	td_metrics.bad_spec = 0;
+	td_metrics.retiring = 0;
+	td_metrics.memory_bound = 0;
+	td_metrics.frontend_bound = 0;
+	td_metrics.core_bound = 0;
+
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
 		if (accessed[i]){
@@ -809,6 +829,15 @@ int main(int argc, char *argv[])
 			num_mispredicted_branch_instr += mispredicted_branch_instructions[i];
 			num_stlb_miss_loads += stlb_miss_loads[i];
 			num_stlb_miss_stores += stlb_miss_stores[i];
+
+			td_counters_acc.cycles += td_counters[i].cycles;
+			td_counters_acc.instructions += td_counters[i].instructions;
+			td_counters_acc.cache_misses += td_counters[i].cache_misses;
+			td_counters_acc.slots += td_counters[i].slots;
+			td_counters_acc.uops_retired += td_counters[i].uops_retired;
+			td_counters_acc.backend_slots += td_counters[i].backend_slots;
+			td_counters_acc.bad_spec_slots += td_counters[i].bad_spec_slots;
+			td_counters_acc.memory_slots += td_counters[i].memory_slots;
 		}
 		total_mm += total_num_mm[i];
 	}
@@ -816,6 +845,14 @@ int main(int argc, char *argv[])
 		avg_exec_time_seeding = total_exec_time / used_threads;
 		avg_exec_time_lookup = total_exec_time_lookup / used_threads;
 	}
+
+	// Calculate the topdown metrics
+	td_metrics.backend_bound = ((double)td_counters_acc.backend_slots) / ((double)td_counters_acc.slots) * 100.0;
+	td_metrics.bad_spec = ((double)td_counters_acc.bad_spec_slots) / ((double)td_counters_acc.slots) * 100.0;
+	td_metrics.retiring = ((double)td_counters_acc.uops_retired) / ((double)td_counters_acc.slots) * 100.0;
+	td_metrics.memory_bound = ((double)td_counters_acc.memory_slots) / ((double)td_counters_acc.slots) * 100.0;
+	td_metrics.frontend_bound = 100.00 - (td_metrics.backend_bound + td_metrics.bad_spec + td_metrics.retiring);
+	td_metrics.core_bound = td_metrics.backend_bound - td_metrics.memory_bound;
 
 	// Display the metrics
 	fprintf(metrics_file, "[M::%s] Metrics results:\n", __func__);
@@ -837,7 +874,8 @@ int main(int argc, char *argv[])
 	fprintf(metrics_file, "Total number of minimizers,%d\n", total_mm);
 	fprintf(metrics_file, "Total number of minimizers matched,%d\n\n", total_mm_matched);
 	fprintf(metrics_file, "Avg execution time seeding,%0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
-	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(metrics_file, "Total execution time mm2-fast,%0.2f sec\n\n", total_exec_time_mm2f*1.0/proc_freq);
 	fprintf(metrics_file, "[M::%s] Profiling results:\n", __func__);
 	fprintf(metrics_file, "Number of cycles seeds lookup,%llu\n", num_cycles);
 	fprintf(metrics_file, "Number of instructions seeds lookup,%llu\n", num_instr);
@@ -860,6 +898,24 @@ int main(int argc, char *argv[])
 	fprintf(metrics_file, "Misprediction rate,%0.2f\n", (num_branch_misses)*1.0/num_branch_instr);
 	fprintf(metrics_file, "Retired misprediction rate,%0.2f\n", (num_mispredicted_branch_instr)*1.0/num_retired_branch_instr);
 
+	fprintf(metrics_file, "[M::%s] Topdown counters:\n", __func__);
+	fprintf(metrics_file, "Cycles,%llu\n", td_counters_acc.cycles);
+	fprintf(metrics_file, "Instructions,%llu\n", td_counters_acc.instructions);
+	fprintf(metrics_file, "Cache misses,%llu\n", td_counters_acc.cache_misses);
+	fprintf(metrics_file, "Slots,%llu\n", td_counters_acc.slots);
+	fprintf(metrics_file, "Uops retired,%llu\n", td_counters_acc.uops_retired);
+	fprintf(metrics_file, "Backend slots,%llu\n", td_counters_acc.backend_slots);
+	fprintf(metrics_file, "Bad spec slots,%llu\n", td_counters_acc.bad_spec_slots);
+	fprintf(metrics_file, "Memory slots,%llu\n\n", td_counters_acc.memory_slots);
+	fprintf(metrics_file, "Topdown metrics:\n");
+	fprintf(metrics_file, "Useful work,%0.3f\n", td_metrics.retiring);
+	fprintf(metrics_file, "Bad speculation,%0.3f\n", td_metrics.bad_spec);
+	fprintf(metrics_file, "Frontend bound,%0.3f\n", td_metrics.frontend_bound);
+	fprintf(metrics_file, "Backend bound,%0.3f\n", td_metrics.backend_bound);
+	fprintf(metrics_file, "Memory bound,%0.3f\n", td_metrics.memory_bound);
+	fprintf(metrics_file, "Core bound,%0.3f\n", td_metrics.core_bound);
+	fprintf(metrics_file, "\n\n");
+	
 	if (mm_verbose >= 3) {
 		fprintf(stderr, "[M::%s] Version: %s\n", __func__, MM_VERSION);
 		fprintf(stderr, "[M::%s] CMD:", __func__);
@@ -869,7 +925,7 @@ int main(int argc, char *argv[])
 		fprintf(metrics_file, "\n[M::%s] Program statistics:\nReal time,%.3f sec\nCPU,%.3f sec\nPeak RSS,%.3f GB\n", __func__, realtime() - mm_realtime0, cputime(), peakrss() / 1024.0 / 1024.0 / 1024.0);
 	}
 
-	fprintf(stderr, "minimizer-lookup: %lld dp: %lld rmq: %lld rmq_t1: %lld rmq_t2: %lld rmq_t3: %lld rmq_t4: %lld alignment: %lld %lld\n", minimizer_lookup_time, dp_time, rmq_time, rmq_t1, rmq_t2, rmq_t3, rmq_t4, alignment_time, avg);
+	fprintf(stderr, "minimizer-lookup: %0.2f dp: %lld rmq: %lld rmq_t1: %lld rmq_t2: %lld rmq_t3: %lld rmq_t4: %lld alignment: %lld %lld\n", minimizer_lookup_time*1.0/proc_freq, dp_time, rmq_time, rmq_t1, rmq_t2, rmq_t3, rmq_t4, alignment_time, avg);
 #ifdef LISA_HASH
 	delete lh;
 #endif

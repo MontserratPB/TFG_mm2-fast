@@ -42,6 +42,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <x86intrin.h>
 #include "./metrics/metrics.h"
 #include "easyperf.h"
+#include "perf_profiler.h"
 
 #ifdef MANUAL_PROFILING
 extern uint64_t minimizer_lookup_time;
@@ -217,15 +218,7 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 #ifdef MANUAL_PROFILING
 	uint64_t lookup_start = __rdtsc();
 #endif
-#ifdef COLLECT_METRICS
-	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	uint64_t time = __rdtsc();
 
-	uint64_t start[num_counters], end[num_counters];
-	if (group_counters != -1){
-		perf_read_all(start);
-	}
-#endif
 	int i, n_m;
 	mm_seed_t *m;
 	mm128_t *a;	// a: seed hits
@@ -264,45 +257,10 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
 
-#ifdef COLLECT_METRICS
-	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	if (group_counters != -1){
-		perf_read_all(end);
-		switch (group_counters)
-		{
-		case 0:
-			cycles[thread_index] += end[0] - start[0];
-			instructions[thread_index] += end[1] - start[1];
-			all_loads[thread_index] += end[2] - start[2];
-			all_stores[thread_index] += end[3] - start[3];	
-			break;
-		case 1:
-			llc_references[thread_index] += end[0] - start[0];
-			llc_misses[thread_index] += end[1] - start[1];
-			cache_references[thread_index] += end[2] - start[2];
-			cache_misses[thread_index] += end[3] - start[3];
-			break;
-		case 2:
-			branch_instructions[thread_index] += end[0] - start[0];
-			branch_misses[thread_index] += end[1] - start[1];
-			retired_branch_instructions[thread_index] += end[2] - start[2];
-			mispredicted_branch_instructions[thread_index] += end[3] - start[3];
-			break;
-		case 3:
-			stlb_miss_loads[thread_index] += end[0] - start[0];
-			stlb_miss_stores[thread_index] += end[1] - start[1];
-			break;
-		default:
-			break;
-		}
-	}
-	// Obtain the time taken for the lookup of the seeding
-	uint64_t exec_time = __rdtsc() - time;
-	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
-#endif
 #ifdef MANUAL_PROFILING
 	minimizer_lookup_time += __rdtsc() - lookup_start;
 #endif
+
 	return a;
 }
 
@@ -356,15 +314,15 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 		SEEDING: EXACT MATCHES
 		Look up the seeds in the hash table (index)
 	*/
-#ifdef COLLECT_METRICS
-	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	uint64_t time = __rdtsc();
-#endif
 
 	// Collect minimizers from the query sequences
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
 	// Filter the minimizers based on their occurrence 
 	if (opt->q_occ_frac > 0.0f) mm_seed_mz_flt(b->km, &mv, opt->mid_occ, opt->q_occ_frac);
+#ifdef COLLECT_METRICS
+	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	uint64_t time = __rdtsc();
+#endif
 	// Use the minimizers to find seed hits in the index, result stored in a
 	if (opt->flag & MM_F_HEAP_SORT) a = collect_seed_hits_heap(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 	else a = collect_seed_hits(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
