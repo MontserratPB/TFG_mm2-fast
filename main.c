@@ -264,7 +264,7 @@ int main(int argc, char *argv[])
 	// Continue parsing the command line until all options have been processed
 	while ((c = ketopt(&o, argc, argv, 1, opt_str, long_options)) >= 0) { // test command line options and apply option -x/preset first
 		if (c == 'x') {  // -x: preset, option used to apply a preset by the user
-			preset_arg +=  (string) o.arg;
+			preset_arg +=  (string) o.arg; // o.arg contains the argument for the option, in this case the preset name
 			if (mm_set_opt(o.arg, &ipt, &opt) < 0) {	// Indicates that the preset is not valid/unrecognized
 				fprintf(stderr, "[ERROR] unknown preset '%s'\n", o.arg);
 				return 1;
@@ -730,26 +730,26 @@ int main(int argc, char *argv[])
     }
 
 	// Obtain and display the metrics
-	int used_threads = 0;
-	int index_accesses = 0;	// Number of index accesses (finals)
-	int total_index_accesses = 0;	// Total number of index accesses (finals + range adjustments)
+	uint64_t used_threads = 0;
+	uint64_t index_accesses = 0;	// Number of index accesses (finals)
+	uint64_t total_index_accesses = 0;	// Total number of index accesses (finals + range adjustments)
 
 	// Range adjustments
-	int total_accesses_w0_range_adjustments = 0;	// Total number of index accesses without range adjustments
-	int total_accesses_w1_range_adjustments = 0;	// Total number of index accesses with 1 range adjustment
-	int total_accesses_w2_range_adjustments = 0;	// Total number of index accesses with 2 range adjustments
-	int total_accesses_w3_range_adjustments = 0;	// Total number of index accesses with 3 range adjustments
-	int total_accesses_w4_range_adjustments = 0;	// Total number of index accesses with 4 range adjustments
-	int total_accesses_w5_range_adjustments = 0;	// Total number of index accesses with 5 range adjustments
-	int total_accesses_w6_range_adjustments = 0;	// Total number of index accesses with 6 range adjustments
-	int total_accesses_w7_range_adjustments = 0;	// Total number of index accesses with 7 range adjustments
-	int total_accesses_w8_range_adjustments = 0;	// Total number of index accesses with 8 range adjustments
-	int total_accesses_wmore8_range_adjustments = 0;	// Total number of index accesses with more than 8 range adjustments
+	uint64_t total_accesses_w0_range_adjustments = 0;	// Total number of index accesses without range adjustments
+	uint64_t total_accesses_w1_range_adjustments = 0;	// Total number of index accesses with 1 range adjustment
+	uint64_t total_accesses_w2_range_adjustments = 0;	// Total number of index accesses with 2 range adjustments
+	uint64_t total_accesses_w3_range_adjustments = 0;	// Total number of index accesses with 3 range adjustments
+	uint64_t total_accesses_w4_range_adjustments = 0;	// Total number of index accesses with 4 range adjustments
+	uint64_t total_accesses_w5_range_adjustments = 0;	// Total number of index accesses with 5 range adjustments
+	uint64_t total_accesses_w6_range_adjustments = 0;	// Total number of index accesses with 6 range adjustments
+	uint64_t total_accesses_w7_range_adjustments = 0;	// Total number of index accesses with 7 range adjustments
+	uint64_t total_accesses_w8_range_adjustments = 0;	// Total number of index accesses with 8 range adjustments
+	uint64_t total_accesses_wmore8_range_adjustments = 0;	// Total number of index accesses with more than 8 range adjustments
 
 	// Matches
-	int total_exact_matches = 0;
-	int total_mm_matched = 0;
-	int total_mm = 0;
+	uint64_t total_exact_matches = 0;
+	uint64_t total_mm_matched = 0;
+	uint64_t total_mm = 0;
 
 	// Execution time
 	uint64_t total_exec_time = 0;
@@ -856,23 +856,23 @@ int main(int argc, char *argv[])
 
 	// Display the metrics
 	fprintf(metrics_file, "[M::%s] Metrics results:\n", __func__);
-	fprintf(metrics_file, "Num_threads,%d\n", max_num_threads);
-	fprintf(metrics_file, "Used threads,%d\n\n", used_threads);
-	fprintf(metrics_file, "Number of final accesses to the index,%d\n", index_accesses);
-	fprintf(metrics_file, "Total number of accesses to the index,%d\n\n", total_index_accesses);
-	fprintf(metrics_file, "Total number of accesses without range adjustments,%d\n", total_accesses_w0_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 1 range adjustment,%d\n", total_accesses_w1_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 2 range adjustments,%d\n", total_accesses_w2_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 3 range adjustments,%d\n", total_accesses_w3_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 4 range adjustments,%d\n", total_accesses_w4_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 5 range adjustments,%d\n", total_accesses_w5_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 6 range adjustments,%d\n", total_accesses_w6_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 7 range adjustments,%d\n", total_accesses_w7_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with 8 range adjustments,%d\n", total_accesses_w8_range_adjustments);
-	fprintf(metrics_file, "Total number of accesses with more than 8 range adjustments,%d\n\n", total_accesses_wmore8_range_adjustments);
-	fprintf(metrics_file, "Total number of exact matches,%d\n", total_exact_matches);
-	fprintf(metrics_file, "Total number of minimizers,%d\n", total_mm);
-	fprintf(metrics_file, "Total number of minimizers matched,%d\n\n", total_mm_matched);
+	fprintf(metrics_file, "Num_threads,%llu\n", max_num_threads);
+	fprintf(metrics_file, "Used threads,%llu\n\n", used_threads);
+	fprintf(metrics_file, "Number of final accesses to the index,%llu\n", index_accesses);
+	fprintf(metrics_file, "Total number of accesses to the index,%llu\n\n", total_index_accesses);
+	fprintf(metrics_file, "Total number of accesses without range adjustments,%llu\n", total_accesses_w0_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 1 range adjustment,%llu\n", total_accesses_w1_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 2 range adjustments,%llu\n", total_accesses_w2_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 3 range adjustments,%llu\n", total_accesses_w3_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 4 range adjustments,%llu\n", total_accesses_w4_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 5 range adjustments,%llu\n", total_accesses_w5_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 6 range adjustments,%llu\n", total_accesses_w6_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 7 range adjustments,%llu\n", total_accesses_w7_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with 8 range adjustments,%llu\n", total_accesses_w8_range_adjustments);
+	fprintf(metrics_file, "Total number of accesses with more than 8 range adjustments,%llu\n\n", total_accesses_wmore8_range_adjustments);
+	fprintf(metrics_file, "Total number of exact matches,%llu\n", total_exact_matches);
+	fprintf(metrics_file, "Total number of minimizers,%llu\n", total_mm);
+	fprintf(metrics_file, "Total number of minimizers matched,%llu\n\n", total_mm_matched);
 	fprintf(metrics_file, "Avg execution time seeding,%0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
 	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
 	fprintf(metrics_file, "Total execution time mm2-fast,%0.2f sec\n\n", total_exec_time_mm2f*1.0/proc_freq);

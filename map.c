@@ -316,9 +316,15 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	*/
 
 	// Collect minimizers from the query sequences
+	// -- DEBUG --
+	//fprintf(stderr, "[Pre collect_minimizers] Processing fragment with %d sequences, total length: %d \n", n_segs, qlen_sum);
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
-	// Filter the minimizers based on their occurrence 
+	// -- DEBUG --
+	//fprintf(stderr, "[Post collect_minimizers] Extracted %d minimizers for fragment with %d sequences, total length: %d\n", mv.n, n_segs, qlen_sum);
+	// Filter the minimizers based on their occurrence
 	if (opt->q_occ_frac > 0.0f) mm_seed_mz_flt(b->km, &mv, opt->mid_occ, opt->q_occ_frac);
+	// -- DEBUG --
+	//fprintf(stderr, "[Post mm_seed_mz_flt] Actually %d minimizers for fragment with %d sequences, total length: %d\n", mv.n, n_segs, qlen_sum);
 #ifdef COLLECT_METRICS
 	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	uint64_t time = __rdtsc();

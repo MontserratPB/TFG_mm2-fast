@@ -1,49 +1,51 @@
 // metrics.c
 #include "metrics.h"
 #include <stdbool.h>
+#include <stdint.h>
+
 
 // Get the number of threads
 int max_num_threads;
 
 bool* accessed;
 
-int* num_index_accesses; 
-int* num_total_index_accesses; 
+uint64_t* num_index_accesses; 
+uint64_t* num_total_index_accesses; 
 
-int* accesses_w0_range_adjustments; 
-int* accesses_w1_range_adjustment; 
-int* accesses_w2_range_adjustments; 
-int* accesses_w3_range_adjustments;
-int* accesses_w4_range_adjustments; 
-int* accesses_w5_range_adjustments;
-int* accesses_w6_range_adjustments;
-int* accesses_w7_range_adjustments;
-int* accesses_w8_range_adjustments; 
-int* accesses_wmore8_range_adjustments;
+uint64_t* accesses_w0_range_adjustments; 
+uint64_t* accesses_w1_range_adjustment; 
+uint64_t* accesses_w2_range_adjustments; 
+uint64_t* accesses_w3_range_adjustments;
+uint64_t* accesses_w4_range_adjustments; 
+uint64_t* accesses_w5_range_adjustments;
+uint64_t* accesses_w6_range_adjustments;
+uint64_t* accesses_w7_range_adjustments;
+uint64_t* accesses_w8_range_adjustments; 
+uint64_t* accesses_wmore8_range_adjustments;
 
-int* num_exact_matches; 
-int* num_mm_matched; 
-int* total_num_mm; 
-__uint64_t* exec_real_time_seeding; 
-__uint64_t* exec_real_time_lookup;
+uint64_t* num_exact_matches; 
+uint64_t* num_mm_matched; 
+uint64_t* total_num_mm; 
+uint64_t* exec_real_time_seeding; 
+uint64_t* exec_real_time_lookup;
 
 // Perf metrics
 int num_counters; // The number of counters in the group
 int group_counters = -1; // The group of counters that we want to analyze
-__uint64_t* cycles;
-__uint64_t* instructions;
-__uint64_t* all_loads;
-__uint64_t* all_stores;
-__uint64_t* llc_references;
-__uint64_t* llc_misses;
-__uint64_t* cache_references;
-__uint64_t* cache_misses;
-__uint64_t* branch_instructions;
-__uint64_t* branch_misses;
-__uint64_t* retired_branch_instructions;
-__uint64_t* mispredicted_branch_instructions;
-__uint64_t* stlb_miss_loads;
-__uint64_t* stlb_miss_stores;
+uint64_t* cycles;
+uint64_t* instructions;
+uint64_t* all_loads;
+uint64_t* all_stores;
+uint64_t* llc_references;
+uint64_t* llc_misses;
+uint64_t* cache_references;
+uint64_t* cache_misses;
+uint64_t* branch_instructions;
+uint64_t* branch_misses;
+uint64_t* retired_branch_instructions;
+uint64_t* mispredicted_branch_instructions;
+uint64_t* stlb_miss_loads;
+uint64_t* stlb_miss_stores;
 
 // Topdown metrics
 TopdownCounters* td_counters;
@@ -52,37 +54,37 @@ void set_metrics_values(int num_threads, int n_counters){
     max_num_threads = num_threads;
     num_counters = n_counters;
     accessed = (bool*)malloc(max_num_threads * sizeof(bool));
-    num_index_accesses = (int*)malloc(max_num_threads * sizeof(int));
-    num_total_index_accesses = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w0_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w1_range_adjustment = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w2_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w3_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w4_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w5_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w6_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w7_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w8_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_wmore8_range_adjustments = (int*)malloc(max_num_threads * sizeof(int));
-    num_exact_matches = (int*)malloc(max_num_threads * sizeof(int));
-    num_mm_matched = (int*)malloc(max_num_threads * sizeof(int));
-    total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
-    exec_real_time_seeding = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    exec_real_time_lookup = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cycles = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    all_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    all_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    llc_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    llc_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cache_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cache_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    branch_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    retired_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    mispredicted_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    stlb_miss_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    stlb_miss_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    num_index_accesses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_total_index_accesses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w0_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w1_range_adjustment = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w2_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w3_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w4_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w5_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w6_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w7_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w8_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_wmore8_range_adjustments = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_exact_matches = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_mm_matched = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    total_num_mm = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_seeding = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_lookup = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cycles = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    all_loads = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    all_stores = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    llc_references = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    llc_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cache_references = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cache_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    branch_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    retired_branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    mispredicted_branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    stlb_miss_loads = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    stlb_miss_stores = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
 
     // Initialize the topdown metrics arrays
     td_counters = (TopdownCounters*)malloc(max_num_threads * sizeof(TopdownCounters));

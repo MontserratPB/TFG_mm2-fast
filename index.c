@@ -51,6 +51,7 @@ Modified Copyright (C) 2021 Intel Corporation
 #include <algorithm>
 #include <x86intrin.h>
 #include "./metrics/metrics.h"
+#include <inttypes.h> 
 
 using namespace std;
 //klocwork fix
@@ -884,7 +885,7 @@ mm_idx_t *mm_idx_reader_read(mm_idx_reader_t *r, int n_threads)
 {
 	mm_idx_t *mi;	// index to be returned
 	// r->is_idx: 1 if the input is an index file, 0 if the input is a reference sequence file
-	if (r->is_idx) {	// <-- learned index case
+	if (r->is_idx) {	// <-- prebuilt index case
 		// load prebuilt index
 		mi = mm_idx_load(r->fp.idx);
 		if (mi && mm_verbose >= 2 && (mi->k != r->opt.k || mi->w != r->opt.w || (mi->flag&MM_I_HPC) != (r->opt.flag&MM_I_HPC)))
